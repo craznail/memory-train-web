@@ -23,7 +23,10 @@ describe('Teach step 4 对比', () => {
       const html = await render(b, a);
       assert.match(html, /data-case="flat"/);
       assert.match(html, /方法要多练几次才顺手/);
-      assert.match(html, /hero-elephant-landscape@1x\.webp/);
+      assert.match(html, /elephant-empty@1x\.webp/);
+      assert.match(html, /data-pose="listen"/);
+      assert.doesNotMatch(html, /hero-elephant-landscape/);
+      assert.doesNotMatch(html, /cmp-col after calm/);
       assert.doesNotMatch(html, /M2 11h22/);
       assert.doesNotMatch(html, /\+0|>-\d|−\d/);
       assert.match(html, new RegExp(`<strong>${b}</strong>.*<strong>${a}</strong>`));

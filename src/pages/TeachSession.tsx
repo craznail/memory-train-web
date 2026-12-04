@@ -45,10 +45,10 @@ export function CompareColumns({ blind, after }: { blind: PracticeSummary | null
             <img src={empty1x} srcSet={`${empty1x} 1x, ${empty2x} 2x`} alt="" aria-hidden="true" />
           </div>
           <div className="cmp-gap" aria-hidden="true" />
-          <div className="cmp-col after calm">
+          <div className="cmp-col after">
             <span className="tag">用方法后</span>
             <span className="num"><strong>{a}</strong><span>/{total}</span></span>
-            <img src={hero1x} srcSet={`${hero1x} 1x, ${hero2x} 2x`} alt="" aria-hidden="true" />
+            <img src={empty1x} srcSet={`${empty1x} 1x, ${empty2x} 2x`} alt="" aria-hidden="true" data-pose="listen" />
           </div>
         </div>
         <p className="cmp-encourage">方法要多练几次才顺手</p>
