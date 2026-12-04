@@ -1,0 +1,245 @@
+import type { AnswerRecord, Paper, Question, QuestionCategory } from '../types';
+import { PAPERS } from '../data/papers';
+
+/**
+ * 错题本 (#16): wrong answers in 练听力 / 测听力 are collected per question id.
+ * A question leaves the book after MASTER_STREAK *consecutive* correct answers,
+ * with at most one counted correct per question per local calendar day.
+ *
+ * Everything that decides what an answer does lives in `applyAnswer` (pure).
+ * Change the rules there; storage and pages only call it.
+ */
+
+export const MASTER_STREAK = 2;
+
+/** Fixed display order (same as the design / report). */
+export const WRONG_BOOK_CATEGORIES: readonly QuestionCategory[] = ['时间', '人物', '地点', '任务', '数字'];
+
+/** Where the question was last answered wrong. 'review' = answered inside 错题本 itself. */
+export type WrongSource = 'practice' | 'test';
+export type AnswerSource = WrongSource | 'review';
+
+export interface WrongItem {
+  questionId: string;
+  paperId: string;
+  category: QuestionCategory;
+  source: WrongSource;
+  /** Consecutive counted correct answers (0..MASTER_STREAK-1 while in the book). */
+  streak: number;
+  /** Local day (YYYY-MM-DD) of the last counted correct answer; null right after entering / a wrong answer. */
+  lastCorrectDay: string | null;
+  /** ms epoch of the last wrong answer; list is sorted by this, newest first. */
+  lastWrongAt: number;
+}
+
+export interface AnswerInput {
+  questionId: string;
+  paperId: string;
+  category: QuestionCategory;
+  source: AnswerSource;
+  correct: boolean;
+  /** Device-local day, YYYY-MM-DD (see localDayKey). */
+  day: string;
+  /** ms epoch */
+  at: number;
+}
+
+export type AnswerEvent =
+  /** wrong, question was not in the book → entered with 0/MASTER_STREAK */
+  | 'added'
+  /** wrong, question already in the book → streak reset to 0 (even if today already counted) */
+  | 'reset'
+  /** correct, counted (streak +1) but not yet mastered */
+  | 'counted'
+  /** correct, counted, reached MASTER_STREAK → removed from the book */
+  | 'mastered'
+  /** correct, but a correct was already counted today → nothing changes */
+  | 'duplicate-today'
+  /** correct and not in the book → nothing to do */
+  | 'ignored';
+
+export interface AnswerOutcome {
+  /** New state of the item; null = not in the book afterwards. */
+  item: WrongItem | null;
+  event: AnswerEvent;
+}
+
+export function applyAnswer(prev: WrongItem | undefined, a: AnswerInput): AnswerOutcome {
+  if (!a.correct) {
+    const source: WrongSource = a.source === 'review' ? (prev?.source ?? 'practice') : a.source;
+    return {
+      item: {
+        questionId: a.questionId,
+        paperId: a.paperId,
+        category: a.category,
+        source,
+        streak: 0,
+        lastCorrectDay: null,
+        lastWrongAt: a.at,
+      },
+      event: prev ? 'reset' : 'added',
+    };
+  }
+  if (!prev) return { item: null, event: 'ignored' };
+  if (prev.lastCorrectDay === a.day) return { item: prev, event: 'duplicate-today' };
+  const streak = prev.streak + 1;
+  if (streak >= MASTER_STREAK) return { item: null, event: 'mastered' };
+  return { item: { ...prev, streak, lastCorrectDay: a.day }, event: 'counted' };
+}
+
+/** Device-local calendar day, e.g. 2026-12-04. */
+export function localDayKey(d: Date = new Date()): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/** True when the question already has a counted correct today (answering again today will not count). */
+export function countedToday(item: WrongItem, day: string = localDayKey()): boolean {
+  return item.lastCorrectDay === day;
+}
+
+// ---------- storage (localStorage only, never uploaded) ----------
+
+const KEY = 'memory-train-wrong-book';
+
+function isItem(x: unknown): x is WrongItem {
+  if (!x || typeof x !== 'object') return false;
+  const o = x as Record<string, unknown>;
+  return (
+    typeof o.questionId === 'string' &&
+    typeof o.paperId === 'string' &&
+    WRONG_BOOK_CATEGORIES.includes(o.category as QuestionCategory) &&
+    (o.source === 'practice' || o.source === 'test') &&
+    typeof o.streak === 'number' &&
+    (o.lastCorrectDay === null || typeof o.lastCorrectDay === 'string') &&
+    typeof o.lastWrongAt === 'number'
+  );
+}
+
+export function loadWrongItems(): WrongItem[] {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as { items?: unknown };
+    if (!Array.isArray(parsed.items)) return [];
+    const seen = new Set<string>();
+    return parsed.items.filter(isItem).filter((i) => (seen.has(i.questionId) ? false : (seen.add(i.questionId), true)));
+  } catch {
+    return [];
+  }
+}
+
+function saveWrongItems(items: WrongItem[]): void {
+  try {
+    localStorage.setItem(KEY, JSON.stringify({ v: 1, items }));
+  } catch {
+    /* storage full / blocked: the wrong-book is best-effort */
+  }
+}
+
+export function clearWrongBook(): void {
+  try {
+    localStorage.removeItem(KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
+/** Record one answer; returns what happened (the page uses it for feedback copy). */
+export function recordAnswer(a: AnswerInput): AnswerOutcome {
+  const items = loadWrongItems();
+  const prev = items.find((i) => i.questionId === a.questionId);
+  const out = applyAnswer(prev, a);
+  if (out.event === 'ignored' || out.event === 'duplicate-today') return out;
+  const rest = items.filter((i) => i.questionId !== a.questionId);
+  saveWrongItems(out.item ? [...rest, out.item] : rest);
+  return out;
+}
+
+/** Record one question of a paper. Unanswered (missed) questions are not recorded. */
+export function recordQuestionResult(
+  paper: Paper,
+  q: Question,
+  correct: boolean,
+  source: AnswerSource,
+  now: Date = new Date(),
+): AnswerOutcome {
+  return recordAnswer({
+    questionId: q.id,
+    paperId: paper.id,
+    category: q.category,
+    source,
+    correct,
+    day: localDayKey(now),
+    at: now.getTime(),
+  });
+}
+
+/** Record every answered question of a finished paper (用于测听力: nothing is revealed to the user). */
+export function recordPaperRecords(
+  paper: Paper,
+  records: AnswerRecord[],
+  source: WrongSource,
+  now: Date = new Date(),
+): void {
+  const byId = new Map(paper.questions.map((q) => [q.id, q]));
+  for (const r of records) {
+    const q = byId.get(r.questionId);
+    if (!q || r.missed) continue;
+    recordQuestionResult(paper, q, r.correct, source, now);
+  }
+}
+
+// ---------- views ----------
+
+export interface ResolvedWrongItem {
+  item: WrongItem;
+  paper: Paper;
+  question: Question;
+}
+
+const QUESTION_INDEX: Map<string, { paper: Paper; question: Question }> = (() => {
+  const m = new Map<string, { paper: Paper; question: Question }>();
+  for (const paper of PAPERS) for (const question of paper.questions) if (!m.has(question.id)) m.set(question.id, { paper, question });
+  return m;
+})();
+
+export function findQuestion(questionId: string): { paper: Paper; question: Question } | undefined {
+  return QUESTION_INDEX.get(questionId);
+}
+
+/** Items whose question still exists in the bank, newest wrong answer first. */
+export function loadResolvedWrongBook(): ResolvedWrongItem[] {
+  const out: ResolvedWrongItem[] = [];
+  for (const item of loadWrongItems()) {
+    const hit = findQuestion(item.questionId);
+    if (hit) out.push({ item, ...hit });
+  }
+  return out.sort((a, b) => b.item.lastWrongAt - a.item.lastWrongAt);
+}
+
+export function wrongBookCount(): number {
+  return loadResolvedWrongBook().length;
+}
+
+export interface WrongGroup {
+  category: QuestionCategory;
+  entries: ResolvedWrongItem[];
+}
+
+/** Five fixed categories in display order; empty categories are omitted. */
+export function groupByCategory(entries: readonly ResolvedWrongItem[]): WrongGroup[] {
+  return WRONG_BOOK_CATEGORIES.map((category) => ({
+    category,
+    entries: entries.filter((e) => e.item.category === category),
+  })).filter((g) => g.entries.length > 0);
+}
+
+export function countByCategory(entries: readonly ResolvedWrongItem[]): Record<QuestionCategory, number> {
+  const out = { 时间: 0, 人物: 0, 地点: 0, 任务: 0, 数字: 0 } as Record<QuestionCategory, number>;
+  for (const e of entries) out[e.item.category] += 1;
+  return out;
+}
+
+export function formatCount(n: number): string {
+  return n > 99 ? '99+' : String(n);
+}

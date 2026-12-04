@@ -2,6 +2,8 @@ import { Link } from 'react-router-dom';
 import { Layout } from '../components/Layout';
 import { CategoryBars, HistoryLine, WeakCards } from '../components/v2/ReportParts';
 import { Chevron } from '../components/v2/V2';
+import { WrongBookEntry } from '../components/v2/WrongBookEntry';
+import { wrongBookCount } from '../lib/wrongBook';
 import { loadScoreHistory, formatScoreDate } from '../lib/storage';
 import hero1x from '../assets/illustrations/hero-elephant-landscape@1x.webp';
 import hero2x from '../assets/illustrations/hero-elephant-landscape@2x.webp';
@@ -10,10 +12,12 @@ import empty2x from '../assets/illustrations/elephant-empty@2x.webp';
 
 export function ScoreReport() {
   const { latest, history } = loadScoreHistory();
+  const wrongCount = wrongBookCount();
 
   return (
     <Layout title="能力报告">
       {!latest ? (
+        <>
         <div className="card report-empty enter">
           <img
             src={empty1x}
@@ -45,6 +49,8 @@ export function ScoreReport() {
             .report-empty .btn-gradient { margin-top: 8px; padding: 0 40px; }
           `}</style>
         </div>
+        <WrongBookEntry count={wrongCount} />
+        </>
       ) : (
         <>
           <section className="card report-banner" aria-label="本次成绩">
@@ -74,6 +80,8 @@ export function ScoreReport() {
               <HistoryLine history={history} />
             </>
           )}
+
+          <WrongBookEntry count={wrongCount} />
 
           <Link to="/practice" className="btn-gradient btn-cta press">
             去练习

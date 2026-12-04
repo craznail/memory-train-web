@@ -12,6 +12,7 @@ import { TEST_PAPERS, pickPaperByIndex } from '../data/papers';
 import { useListenSession } from '../hooks/useListenSession';
 import { gradeAnswers, computeTestScore } from '../lib/scoring';
 import { saveScore } from '../lib/storage';
+import { recordPaperRecords } from '../lib/wrongBook';
 
 export function TestSession() {
   const [params] = useSearchParams();
@@ -28,6 +29,8 @@ export function TestSession() {
     const records = gradeAnswers(paper, session.answers);
     const score = computeTestScore(paper, records, session.interferenceCorrect);
     saveScore(score);
+    // 错题本 (#16): silent bookkeeping; the test never reveals correctness.
+    recordPaperRecords(paper, records, 'test');
     navigate('/test/result', {
       state: { score, records, paperId: paper.id },
       replace: true,

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" role="img" aria-label="错题本">
+  <defs><linearGradient id="t" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFEBD3"/><stop offset="1" stop-color="#FDDDB7"/></linearGradient>
+  <linearGradient id="o" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F58A35"/><stop offset="1" stop-color="#D9531A"/></linearGradient></defs>
+  <rect width="48" height="48" rx="12" fill="url(#t)"/>
+  <path d="M24 17.5c-3-2.2-6.6-2.8-10-2.2v17.4c3.4-.6 7 0 10 2.2 3-2.2 6.6-2.8 10-2.2V15.3c-3.4-.6-7 0-10 2.2z" fill="url(#o)"/>
+  <path d="M24 17.5v17.4" stroke="#FFEBD3" stroke-width="1.6" stroke-linecap="round"/>
+  <path d="M28.6 20.6l3 3m0-3l-3 3" stroke="#FFF9F2" stroke-width="1.8" stroke-linecap="round" transform="translate(-1 1)"/>
+</svg>

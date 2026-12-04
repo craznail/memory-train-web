@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { ScoreCard } from '../components/ScoreCard';
 import { EntryCard } from '../components/EntryCard';
+import { WrongBookEntry } from '../components/v2/WrongBookEntry';
+import { wrongBookCount } from '../lib/wrongBook';
 import { MethodStrip } from '../components/MethodStrip';
 import { StudioCard, type StudioKey } from '../components/StudioCard';
 import { loadScoreHistory } from '../lib/storage';
@@ -46,11 +48,13 @@ export function Home() {
   // Read-only: never creates today's plan (that happens on /daily).
   const [progress, setProgress] = useState<DailyProgress>(() => peekDailyProgress());
   const [greeting, setGreeting] = useState(() => greetingFor());
+  const [wrongCount, setWrongCount] = useState(() => wrongBookCount());
 
   useEffect(() => {
     setHistory(loadScoreHistory());
     setProgress(peekDailyProgress());
     setGreeting(greetingFor());
+    setWrongCount(wrongBookCount());
   }, [location.key]);
 
   const pct = Math.round((progress.done / progress.total) * 100);
@@ -109,6 +113,8 @@ export function Home() {
         </span>
         <span className="home-test-chev"><Chevron color="#5A3A2C" /></span>
       </Link>
+
+      <WrongBookEntry count={wrongCount} className="enter" />
 
       <section className="home-sec enter">
         <div className="home-sec-hd">
