@@ -189,7 +189,7 @@ assert.equal(await entryState(), 'todo');
 assert.match(await entry().innerText(), /已连续\s*3\s*天/);
 await shot('A8-report-todo-evening-day4');
 
-// ---- Day 5: a whole day skipped → broken; then 今日训练 round checks in again ----
+// ---- Day 5: a whole day skipped → broken; then 今日训练: 1–2 rounds do not count, 3 rounds do ----
 await at('2026-12-05T09:00:00+08:00');
 await go('/report');
 assert.equal(await entryState(), 'zero');
@@ -201,25 +201,58 @@ assert.match(await body(), /连续打卡在这天中断/);
 await shot('A9-records-broken-day5');
 log.push('PASS skipped day: streak 0, longest 3, total 3, row says 连续打卡在这天中断');
 
+const finishDailyRound = async () => {
+  await page.getByRole('button', { name: '播放听力材料' }).waitFor();
+  await page.getByRole('button', { name: '播放听力材料' }).click();
+  await passInterference('.option-btn');
+  const paperId = await page.evaluate(() => {
+    const k = Object.keys(localStorage).find((x) => x.startsWith('memory-train-daily-'))!;
+    const plan = JSON.parse(localStorage.getItem(k)!);
+    const idx = plan.rounds.findIndex((r: { done: boolean }) => !r.done);
+    return plan.rounds[idx].paperId as string;
+  });
+  const dp = PAPERS.find((p) => p.id === paperId)!;
+  for (let i = 0; i < dp.questions.length; i++) {
+    await page.locator('.option-btn', { hasText: dp.questions[i].answer }).first().click();
+    await page.getByRole('button', { name: /下一题|完成本轮/ }).click();
+    await page.getByRole('button', { name: /下一题|完成本轮/ }).click();
+    await page.waitForTimeout(60);
+  }
+  await page.waitForTimeout(1200);
+};
+
 await go('/daily');
-await page.getByRole('button', { name: '播放听力材料' }).click();
-await passInterference('.option-btn');
-const dailyPaperId = await page.evaluate(() => { const k = Object.keys(localStorage).find((x) => x.startsWith('memory-train-daily-'))!; return JSON.parse(localStorage.getItem(k)!).rounds[0].paperId as string; });
-const dp = PAPERS.find((p) => p.id === dailyPaperId)!;
-for (let i = 0; i < dp.questions.length; i++) {
-  await page.locator('.option-btn', { hasText: dp.questions[i].answer }).first().click();
-  await page.getByRole('button', { name: /下一题|完成本轮/ }).click();
-  await page.getByRole('button', { name: /下一题|完成本轮/ }).click();
-  await page.waitForTimeout(60);
-}
-await page.waitForTimeout(1200);
+await finishDailyRound();
 rec = await records();
-assert.equal(rec.days['2026-12-05'].sets, 1);
-assert.equal(rec.days['2026-12-05'].dailyDone, false, 'one round is not the whole 今日训练');
+assert.equal(rec.days['2026-12-05'], undefined, '1 finished daily round is not recorded');
+await go('/report');
+assert.equal(await entryState(), 'zero');
+assert.doesNotMatch(await entry().innerText(), /今天已打卡/);
+await shot('A10-daily-1-round-no-checkin');
+log.push('PASS 今日训练 1 round: not a set, not a check-in');
+
+await go('/daily');
+await finishDailyRound();
+rec = await records();
+assert.equal(rec.days['2026-12-05'], undefined, '2 finished daily rounds are not recorded');
+await go('/report');
+assert.equal(await entryState(), 'zero');
+await shot('A11-daily-2-rounds-no-checkin');
+log.push('PASS 今日训练 2 rounds: still not a set, not a check-in');
+
+await go('/daily');
+await finishDailyRound();
+rec = await records();
+assert.equal(rec.days['2026-12-05'].sets, 1, 'all 3 rounds count as 1 set');
+assert.equal(rec.days['2026-12-05'].dailyDone, true);
+assert.ok(rec.days['2026-12-05'].answered > 0);
 await go('/report');
 assert.equal(await entryState(), 'done');
 assert.match(await entry().innerText(), /连续打卡\s*1\s*天/);
-log.push('PASS 今日训练 round: counted as a finished set (check-in, volume +1); dailyDone only after all 3 rounds');
+await go('/records');
+assert.match(await body(), /练听力 1 套/);
+await shot('A12-daily-3-rounds-checked-in');
+log.push('PASS 今日训练 3 rounds: checked in, set +1, dailyDone');
 assert.deepEqual(errors, [], 'no page errors in real flows');
 
 // =============== B. designed states (seeded, fixed "today" = 2026-12-04) ===============

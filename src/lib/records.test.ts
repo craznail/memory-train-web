@@ -64,6 +64,7 @@ describe('reducers', () => {
     s = R.withPracticeSet(s, '2026-12-04', { answered: 5, correct: 5, dailyDone: true });
     assert.equal(s.days['2026-12-04'].tests, 1);
     assert.equal(s.days['2026-12-04'].dailyDone, true);
+    assert.equal(s.days['2026-12-04'].sets, 1);
   });
   it('reducers do not mutate their input', () => {
     const s = state({ '2026-12-04': day({ sets: 1 }) });
@@ -244,6 +245,30 @@ describe('storage', () => {
     assert.equal(R.loadRecords('2026-12-04').since, '2026-12-04');
     data.set('memory-train-records', JSON.stringify({ since: '2026-12-01', days: { '2026-12-02': { sets: 'x' }, bad: day({ sets: 1 }), '2026-12-03': day({ sets: 1 }) } }));
     assert.deepEqual(Object.keys(R.loadRecords('2026-12-04').days), ['2026-12-03']);
+  });
+  it('今日训练: 1 or 2 finished rounds are not recorded (same as an abandoned set)', () => {
+    R.startRecordsIfNeeded(D('2026-12-05'));
+    const one = [{ done: true, answered: 5, correct: 4 }, { done: false }, { done: false }];
+    assert.equal(R.recordDailyFinish(one, D('2026-12-05')), false);
+    assert.equal(R.loadRecords().days['2026-12-05'], undefined);
+    const two = [{ done: true, answered: 5, correct: 4 }, { done: true, answered: 4, correct: 3 }, { done: false }];
+    assert.equal(R.recordDailyFinish(two, D('2026-12-05')), false);
+    assert.equal(R.loadRecords().days['2026-12-05'], undefined);
+    assert.equal(R.isCheckedIn(R.loadRecords().days['2026-12-05']), false);
+  });
+  it('今日训练: all 3 rounds finished → 1 set + check-in, answers summed; a second full finish is another set', () => {
+    R.startRecordsIfNeeded(D('2026-12-05'));
+    const all = [
+      { done: true, answered: 5, correct: 4 },
+      { done: true, answered: 4, correct: 3 },
+      { done: true, answered: 5, correct: 5 },
+    ];
+    assert.equal(R.recordDailyFinish(all, D('2026-12-05')), true);
+    const rec = R.loadRecords().days['2026-12-05'];
+    assert.deepEqual([rec.sets, rec.answered, rec.correct, rec.dailyDone], [1, 14, 12, true]);
+    assert.equal(R.isCheckedIn(rec), true);
+    assert.equal(R.recordDailyFinish(all, D('2026-12-05')), true);
+    assert.equal(R.loadRecords().days['2026-12-05'].sets, 2);
   });
   it('multi-day scenario: streak grows, a skipped day breaks it', () => {
     R.startRecordsIfNeeded(D('2026-12-01'));

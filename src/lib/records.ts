@@ -12,7 +12,7 @@ import { localDayKey } from './wrongBook';
 export const REVIEW_CHECKIN_MIN = 3;
 
 export interface DayRecord {
-  /** Fully finished 练听力 sets + finished 今日训练 rounds (abandoned sets are never recorded). */
+  /** Fully finished 练听力 sets, plus 1 when a 今日训练 is finished in full (all 3 rounds). Abandoned sets and 1–2 daily rounds are never recorded. */
   sets: number;
   /** Answered (non-missed) questions / correct ones inside those sets. */
   answered: number;
@@ -314,7 +314,7 @@ export function clearRecords(): void {
   }
 }
 
-/** A finished 练听力 set or 今日训练 round. `records` = graded answers of the set; missed ones are not answered. */
+/** A finished 练听力 set. `records` = graded answers of the set; missed ones are not answered. 今日训练 goes through `recordDailyFinish`. */
 export function recordPracticeSet(
   records: readonly { correct: boolean; missed: boolean }[],
   opts: { dailyDone?: boolean } = {},
@@ -328,6 +328,28 @@ export function recordPracticeSet(
       dailyDone: opts.dailyDone,
     }),
   );
+}
+
+/**
+ * 今日训练: record nothing for 1–2 finished rounds (same as an abandoned set).
+ * When all 3 rounds are done, count as exactly 1 set + a check-in (`dailyDone`).
+ * A same-day retry that also finishes all 3 counts as another set.
+ */
+export function recordDailyFinish(
+  rounds: readonly { done: boolean; answered?: number; correct?: number }[],
+  now: Date = new Date(),
+): boolean {
+  if (rounds.length < 3 || rounds.some((r) => !r.done)) return false;
+  const answered = rounds.reduce((a, r) => a + Math.max(0, r.answered ?? 0), 0);
+  const correct = rounds.reduce((a, r) => a + Math.max(0, r.correct ?? 0), 0);
+  saveRecords(
+    withPracticeSet(loadRecords(localDayKey(now)), localDayKey(now), {
+      answered,
+      correct,
+      dailyDone: true,
+    }),
+  );
+  return true;
 }
 
 export function recordTestDone(now: Date = new Date()): void {
