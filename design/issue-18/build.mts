@@ -50,16 +50,17 @@ const days: Day[] = [   // 旧 → 新，近 7 天
 const pct = (a: number, b: number) => Math.round((a / b) * 100);
 
 // ---------- 组件 ----------
-const banner = (streak: number, status: 'done' | 'todo' | 'zero', sets: number) => `<section class="card report-banner lr-banner" aria-label="连续打卡"><img src="${hero1x}" srcset="${hero1x} 1x, ${hero2x} 2x" alt="" aria-hidden="true"><div class="inner"><h2>连续打卡</h2>
+const banner = (streak: number, status: 'done' | 'todo' | 'zero' | 'progress', sets: number) => `<section class="card report-banner lr-banner" aria-label="连续打卡"><img src="${hero1x}" srcset="${hero1x} 1x, ${hero2x} 2x" alt="" aria-hidden="true"><div class="inner"><h2>连续打卡</h2>
 <div class="total"><strong>${streak}</strong><span>天</span></div>
-${status === 'done' ? `<div class="lr-today">${check}今天已练 ${sets} 套</div>` : status === 'todo' ? `<div class="lr-today is-todo">今天练 1 套，接上连续</div>` : `<div class="lr-today is-zero">今天练 1 套，开始打卡</div>`}</div></section>`;
+${status === 'done' ? `<div class="lr-today">${check}今天已打卡 · 已练 ${sets} 套</div>` : status === 'todo' ? `<div class="lr-today is-todo">今天还没打卡，任一项都能接上</div>` : status === 'progress' ? `<div class="lr-today is-todo">错题本已复听 1/3 题</div>` : `<div class="lr-today is-zero">今天还没打卡，任一项都能开始</div>`}</div></section>`;
 
-const week = (ds: (Day | null)[], meta: string) => `<section class="card" aria-labelledby="wk-h"><div class="v2-section-h"><h2 id="wk-h">近 7 天打卡</h2><span>练完 1 套或测 1 次就算</span></div>
+const RULE = '当天完成任一项就算打卡：<br>练完 1 套练听力、完成今日训练、<br>测 1 次听力，或错题本复听满 3 题。<br>中途退出的一套不算，错题本按已作答题数累计。';
+const week = (ds: (Day | null)[], meta: string) => `<section class="card" aria-labelledby="wk-h"><div class="v2-section-h"><h2 id="wk-h">近 7 天打卡</h2><span>任一项就算</span></div>
 <ul class="lr-week" style="list-style:none">${ds.map((x, i) => {
   const today = i === 6; const on = !!x && ((x.sets ?? 0) > 0 || !!x.test); const none = !x;
   const wk = ['六', '日', '一', '二', '三', '四', '五'][i];
   return `<li class="lr-day${on ? ' on' : ''}${today ? ' is-today' : ''}${none ? ' is-none' : ''}"><span class="lr-dot" role="img" aria-label="${today ? '今天' : '周' + wk}${on ? '已打卡' : none ? '没有记录' : '未打卡'}">${on ? check : ''}</span><span>${today ? '今天' : '周' + wk}</span></li>`; }).join('')}</ul>
-<div class="lr-meta">${meta}</div></section>`;
+<p class="lr-rule">${RULE}</p><div class="lr-meta">${meta}</div></section>`;
 
 const bars = (ds: (Day | null)[], sub: string, cap: string) => {
   const max = Math.max(3, ...ds.map((x) => x?.sets ?? 0));
@@ -93,10 +94,12 @@ ${noPractice ? `<strong>练习没有记录</strong><small>记录从 12/04 开始
 const list = (rows: string, more = '') => `<section class="card" aria-labelledby="ls-h"><div class="v2-section-h"><h2 id="ls-h">按天记录</h2><span>最新在上</span></div><ul class="lr-list" style="list-style:none">${rows}</ul>${more}</section>`;
 
 const entry = (t: string, s: string, empty = false) => `<a href="#" class="card wb-entry press${empty ? ' is-empty' : ''}" aria-label="学习记录，${s.replace(/<[^>]+>/g, '')}"><img src="icon-entry-records.svg" alt="" aria-hidden="true" width="44" height="44"><span class="wb-entry-body"><span class="serif wb-entry-t">${t}</span><span class="wb-entry-s">${s}</span></span><span class="wb-entry-chev">${chevDark}</span></a>`;
-const E_STREAK = entry('学习记录', '连续打卡 <b>5</b> 天 · 今天已练 2 套');
-const E_TODO = entry('学习记录', '已连续 <b>5</b> 天 · 今天练 1 套就接上');
-const E_ZERO = entry('学习记录', '今天练 1 套，开始新的打卡');
-const E_EMPTY = entry('学习记录', '还没有记录，练 1 套就开始', true);
+const entry2 = (t: string, s: string, empty = false) => entry(t, s, empty).replace('class="card wb-entry', 'class="card wb-entry is-multi');
+const E_STREAK = entry('学习记录', '连续打卡 <b>5</b> 天 · 今天已打卡');
+const E_TODO = entry2('学习记录', '已连续 <b>5</b> 天 · 今天还没打卡<br>练完 1 套练听力或今日训练、<br>测 1 次听力，或错题本复听满 3 题就接上');
+const E_PROG = entry2('学习记录', '已连续 <b>5</b> 天 · 错题本已复听 <b>1/3</b> 题<br>再复听 2 题，或练完 1 套、测 1 次就接上');
+const E_ZERO = entry2('学习记录', '今天练完 1 套练听力或今日训练、<br>测 1 次听力，或错题本复听满 3 题就开始');
+const E_EMPTY = entry2('学习记录', '还没有记录。<br>练完 1 套练听力或今日训练、<br>测 1 次听力，或错题本复听满 3 题就开始', true);
 
 const shell = (inner: string, backTo = '能力报告') => `<div class="app-shell">${back(backTo)}${title('学习记录')}<main class="stack">${inner}<a href="#" class="btn-secondary" style="margin-top:6px">返回能力报告</a></main></div>`;
 const trendPts = days.filter((x) => x.test).map((x) => ({ x: x.d, v: x.test! }));
@@ -111,7 +114,7 @@ writeFileSync('01-entry-report.html', page('能力报告入口', fix(rep)));
 
 // 02 入口状态
 const lab = (t: string) => `<p class="muted" style="padding:0 6px;margin-top:10px">${t}</p>`;
-writeFileSync('02-entry-states.html', page('入口状态', fix(`<div class="app-shell"><div class="stack">${lab('今天已练')}${E_STREAK}${lab('今天还没练（昨天连续 5 天，今天结束前都还算数）')}${E_TODO}${lab('断了（连续 0 天）')}${E_ZERO}${lab('一条记录都没有（入口仍显示，文案变轻）')}${E_EMPTY}</div></div>`)));
+writeFileSync('02-entry-states.html', page('入口状态', fix(`<div class="app-shell"><div class="stack">${lab('今天已打卡')}${E_STREAK}${lab('今天还没打卡（昨天连续 5 天，今天结束前都还算数）')}${E_TODO}${lab('今天还没打卡，错题本已复听 1/3 题')}${E_PROG}${lab('断了（连续 0 天）')}${E_ZERO}${lab('一条记录都没有（入口仍显示，文案变轻）')}${E_EMPTY}</div></div>`)));
 
 // 03 有数据（7 天，测听力）
 writeFileSync('03-records-full.html', page('学习记录', fix(shell([
@@ -132,16 +135,16 @@ writeFileSync('04-trend-practice.html', page('练听力走势', fix(shell([
 const one: (Day | null)[] = [null, null, null, null, null, null, { d: '12/04', wk: '五', sets: 1, ok: 4, all: 5 }];
 writeFileSync('05-first-open.html', page('第一次打开', fix(shell([
   banner(1, 'done', 1),
-  `<div class="lr-note">${info}<span><b>学习记录从这次更新开始。</b>之前练过的天数和套数没法补记，这里不会有。</span></div>`,
+  `<div class="lr-note">${info}<span><b>学习记录从这次更新开始。</b><br>之前练过的天数和套数没法补记，这里不会有。</span></div>`,
   week(one, '<span>最长连续 <b>1</b> 天</span><span>累计打卡 <b>1</b> 天</span>'),
   bars(one, '这几天没有记录，不是你没练，是还没开始记。', '今天起'),
-  trend('test', [{ x: '11/28', v: 64 }], '1 次测听力', `<p class="lr-chart-empty">目前只有 1 次测听力成绩。再测 1 次，这里就会画出成绩变化。</p>`),
+  trend('test', [{ x: '11/28', v: 64 }], '1 次测听力', `<p class="lr-chart-empty">目前只有 1 次测听力成绩。<br>再测 1 次，这里就会画出成绩变化。</p>`),
   list(rowFor(one[6]!, true) + rowFor({ d: '11/28', wk: '六', sets: 0, ok: 0, all: 0, test: 64 }, false, true)),
 ].join('')))));
 
 // 06 空态
 writeFileSync('06-empty.html', page('空态', fix(shell(`<div class="card lr-empty enter"><img src="${empty1x}" srcset="${empty1x} 1x, ${empty2x} 2x" width="180" height="150" alt="" aria-hidden="true">
-<div class="serif lr-empty-t">还没有学习记录</div><p class="muted lr-empty-s">练完 1 套，或测 1 次听力，<br>就会开始记录天数和正确率。</p>
+<div class="serif lr-empty-t">还没有学习记录</div><p class="muted lr-empty-s">练完 1 套练听力或今日训练、<br>测 1 次听力，或错题本复听满 3 题，<br>就会开始记录天数和正确率。</p>
 <a href="#" class="btn-gradient press">去练听力</a><a href="#" class="btn-secondary">去测听力</a></div>
 <div class="lr-note">${info}<span>记录只保存在这台设备上，换手机或清除数据后会重新开始。</span></div>`))));
 console.log('ok');

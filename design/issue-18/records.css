@@ -78,3 +78,9 @@
 
 .lr-empty-s, .lr-chart-empty, .lr-sub, .lr-note span { text-wrap: pretty; }
 .lr-empty-s { text-wrap: balance; }
+
+/* ---------- 打卡口径说明 / 多行入口 ---------- */
+.lr-rule { margin: 12px 0 0; font-size: var(--font-aux); color: var(--color-text-secondary); line-height: 1.65; text-wrap: pretty; }
+.wb-entry.is-multi { align-items: center; min-height: 72px; padding-top: 10px; padding-bottom: 10px; }
+.wb-entry.is-multi .wb-entry-s { line-height: 1.5; }
+.lr-today { max-width: 200px; white-space: normal; line-height: 1.4; }
