@@ -13,6 +13,7 @@ import { EncodingStudio } from './pages/studio/EncodingStudio';
 import { AssociationStudio } from './pages/studio/AssociationStudio';
 import { PalaceStudio } from './pages/studio/PalaceStudio';
 import { WrongBook } from './pages/WrongBook';
+import { Records } from './pages/Records';
 import { Settings } from './pages/Settings';
 
 export default function App() {
@@ -23,6 +24,7 @@ export default function App() {
         <Route path="/settings" element={<Settings />} />
         <Route path="/report" element={<ScoreReport />} />
         <Route path="/wrongbook" element={<WrongBook />} />
+        <Route path="/records" element={<Records />} />
         <Route path="/daily" element={<DailyTraining />} />
         <Route path="/test" element={<TestSession />} />
         <Route path="/test/result" element={<TestResult />} />

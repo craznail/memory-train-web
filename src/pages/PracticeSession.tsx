@@ -14,6 +14,7 @@ import type { PaperLevel } from '../types';
 import { useListenSession } from '../hooks/useListenSession';
 import { gradeAnswers, summarizePractice, isAnswerCorrect } from '../lib/scoring';
 import { recordQuestionResult } from '../lib/wrongBook';
+import { recordPracticeSet } from '../lib/records';
 
 const LEVELS: PaperLevel[] = ['easy', 'medium', 'hard'];
 
@@ -76,6 +77,8 @@ function PracticeRun({
   const finish = () => {
     const records = gradeAnswers(paper, session.answers);
     const summary = summarizePractice(records);
+    // 学习记录 (#18): only a fully finished set is counted.
+    recordPracticeSet(records);
     navigate('/practice/end', {
       state: { summary, paperId: paper.id, records },
       replace: true,

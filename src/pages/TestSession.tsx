@@ -13,6 +13,7 @@ import { useListenSession } from '../hooks/useListenSession';
 import { gradeAnswers, computeTestScore } from '../lib/scoring';
 import { saveScore } from '../lib/storage';
 import { recordPaperRecords } from '../lib/wrongBook';
+import { recordTestDone } from '../lib/records';
 
 export function TestSession() {
   const [params] = useSearchParams();
@@ -31,6 +32,8 @@ export function TestSession() {
     saveScore(score);
     // 错题本 (#16): silent bookkeeping; the test never reveals correctness.
     recordPaperRecords(paper, records, 'test');
+    // 学习记录 (#18): a completed formal test counts as a check-in.
+    recordTestDone();
     navigate('/test/result', {
       state: { score, records, paperId: paper.id },
       replace: true,

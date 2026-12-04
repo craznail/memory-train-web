@@ -4,6 +4,9 @@ export interface DailyRound {
   paperId: string;
   withInterference: boolean;
   done: boolean;
+  /** Answered (non-missed) / correct in this round; kept so a later 3/3 finish can be recorded as one set. */
+  answered?: number;
+  correct?: number;
 }
 
 export interface DailyPlan {
@@ -74,9 +77,13 @@ export function saveDailyPlan(plan: DailyPlan): void {
   localStorage.setItem(storageKey(plan.date), JSON.stringify(plan));
 }
 
-export function markRoundDone(plan: DailyPlan, index: number): DailyPlan {
+export function markRoundDone(
+  plan: DailyPlan,
+  index: number,
+  summary?: { answered: number; correct: number },
+): DailyPlan {
   const rounds = plan.rounds.map((r, i) =>
-    i === index ? { ...r, done: true } : r,
+    i === index ? { ...r, done: true, ...(summary ?? {}) } : r,
   );
   const nextIndex = Math.min(index + 1, rounds.length);
   const completed = rounds.every((r) => r.done);
@@ -94,7 +101,7 @@ export function markRoundDone(plan: DailyPlan, index: number): DailyPlan {
 export function resetDailyPlanForRetry(plan: DailyPlan): DailyPlan {
   const next: DailyPlan = {
     ...plan,
-    rounds: plan.rounds.map((r) => ({ ...r, done: false })),
+    rounds: plan.rounds.map((r) => ({ paperId: r.paperId, withInterference: r.withInterference, done: false })),
     currentIndex: 0,
     completed: false,
   };

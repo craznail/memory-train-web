@@ -3,6 +3,9 @@ import { Layout } from '../components/Layout';
 import { CategoryBars, HistoryLine, WeakCards } from '../components/v2/ReportParts';
 import { Chevron } from '../components/v2/V2';
 import { WrongBookEntry } from '../components/v2/WrongBookEntry';
+import { RecordsEntry } from '../components/v2/RecordsEntry';
+import { entryState, loadRecords } from '../lib/records';
+import { localDayKey } from '../lib/wrongBook';
 import { wrongBookCount } from '../lib/wrongBook';
 import { loadScoreHistory, formatScoreDate } from '../lib/storage';
 import hero1x from '../assets/illustrations/hero-elephant-landscape@1x.webp';
@@ -13,6 +16,7 @@ import empty2x from '../assets/illustrations/elephant-empty@2x.webp';
 export function ScoreReport() {
   const { latest, history } = loadScoreHistory();
   const wrongCount = wrongBookCount();
+  const recordsEntry = entryState(loadRecords(), history, localDayKey());
 
   return (
     <Layout title="能力报告">
@@ -50,6 +54,7 @@ export function ScoreReport() {
           `}</style>
         </div>
         <WrongBookEntry count={wrongCount} />
+        <RecordsEntry state={recordsEntry} />
         </>
       ) : (
         <>
@@ -82,6 +87,7 @@ export function ScoreReport() {
           )}
 
           <WrongBookEntry count={wrongCount} />
+          <RecordsEntry state={recordsEntry} />
 
           <Link to="/practice" className="btn-gradient btn-cta press">
             去练习
