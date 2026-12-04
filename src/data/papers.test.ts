@@ -25,7 +25,12 @@ for (const p of PAPERS) {
       assert.equal(new Set(q.choices).size, 4, q.id);
       assert.ok(q.choices!.includes(q.answer), `${q.id} answer in choices`);
     }
-    assert.ok(p.withInterference && p.interference, 'interference kept');
+    if (p.level === 'easy') {
+      assert.equal(p.withInterference, false, `${p.id} easy has no 抗干扰`);
+      assert.equal(p.interference, undefined, `${p.id} easy has no math prompt`);
+    } else {
+      assert.ok(p.withInterference && p.interference, `${p.id} keeps 抗干扰`);
+    }
     assert.ok(p.chunks.length >= 5);
     assert.equal(new Set(p.questions.map((q) => q.id)).size, 5);
   });
@@ -56,21 +61,21 @@ test('each level is numbered 第 1–6 套 in papersByLevel order', () => {
   }
 });
 
-/** Difficulty bands (see PR calibration table): easy/medium stay short; hard is ~2× longer and denser. */
-test('new papers fit the difficulty bands of their level', () => {
+/** Difficulty bands: see docs/listening-levels.md. Easy is short and arithmetic-free; medium stays on the #17/#22 band (shared with 测听力, not lengthened in #23). */
+test('papers fit the three-level difficulty standard', () => {
   const chars = (p: (typeof PAPERS)[number]) => p.passage.replace(/\s/g, '').length;
   const easy = papersByLevel('easy').map(chars);
   const medium = papersByLevel('medium').map(chars);
   const hard = papersByLevel('hard').map(chars);
   const avg = (a: number[]) => a.reduce((s, n) => s + n, 0) / a.length;
-  for (const n of easy) assert.ok(n >= 50 && n <= 80, `easy length ${n}`);
+  for (const n of easy) assert.ok(n >= 16 && n <= 32, `easy length ${n}`);
   for (const n of medium) assert.ok(n >= 50 && n <= 85, `medium length ${n}`);
   for (const n of hard) assert.ok(n >= 140 && n <= 180, `hard length ${n}`);
-  assert.ok(avg(hard) > avg(easy) * 2, `hard ${avg(hard)} should be > 2× easy ${avg(easy)}`);
-  assert.ok(avg(hard) > avg(medium) * 2, `hard ${avg(hard)} should be > 2× medium ${avg(medium)}`);
+  assert.ok(avg(medium) > avg(easy) * 3, `medium ${avg(medium)} should be > 3× easy ${avg(easy)}`);
+  assert.ok(avg(hard) > avg(easy) * 5, `hard ${avg(hard)} should be > 5× easy ${avg(easy)}`);
+  assert.ok(avg(hard) > avg(medium) * 1.4, `hard ${avg(hard)} should be clearly longer than medium ${avg(medium)}`);
   for (const p of papersByLevel('easy')) {
-    const nums = (p.interference!.prompt.match(/\d+/g) || []).map(Number);
-    assert.ok(nums.every((n) => n <= 9), `${p.id} easy interference should be single-digit`);
+    assert.ok((p.passage.match(/[。！？]/g) || []).length <= 1, `${p.id} easy should be one short sentence`);
   }
   for (const p of ['paper-e4', 'paper-e5', 'paper-e6', 'paper-h4', 'paper-h5', 'paper-h6']) {
     assert.ok(PAPERS.some((x) => x.id === p));

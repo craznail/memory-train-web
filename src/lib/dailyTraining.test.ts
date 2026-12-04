@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { localDateKey, peekDailyPlan, peekDailyProgress } from './dailyTraining';
+import { PAPERS } from '../data/papers';
+import { buildDailyPlan, localDateKey, peekDailyPlan, peekDailyProgress } from './dailyTraining';
 import { greetingFor } from './greeting';
 
 /** Storage double that records every call; only getItem is allowed for peek. */
@@ -119,5 +120,24 @@ describe('greetingFor', () => {
     assert.equal(at(17), '下午好');
     assert.equal(at(18), '晚上好');
     assert.equal(at(23), '晚上好');
+  });
+});
+
+describe('buildDailyPlan', () => {
+  it('always has ≥1 抗干扰 round and never enables it on a paper without a prompt', () => {
+    const byId = new Map(PAPERS.map((p) => [p.id, p]));
+    for (let i = 0; i < 40; i++) {
+      const plan = buildDailyPlan('2099-01-01');
+      assert.equal(plan.rounds.length, 3);
+      assert.ok(plan.rounds.some((r) => r.withInterference), 'need one 抗干扰 round');
+      for (const r of plan.rounds) {
+        const paper = byId.get(r.paperId);
+        assert.ok(paper, r.paperId);
+        if (r.withInterference) {
+          assert.equal(paper!.withInterference, true);
+          assert.ok(paper!.interference);
+        }
+      }
+    }
   });
 });

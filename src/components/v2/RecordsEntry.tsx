@@ -6,7 +6,7 @@ import { REVIEW_CHECKIN_MIN, type EntryState } from '../../lib/records';
 /** One line each, the entry card shows at most 3. Plain text version is used for aria-label. */
 function copy(e: EntryState): { lines: ReactNode[]; plain: string; multi: boolean } {
   const bold = (n: number | string) => <b>{n}</b>;
-  const ASK = '练完 1 套练听力或今日训练、';
+  const ASK = '练完 1 套练听力或完成今日训练（3 轮）、';
   const ASK2 = `测 1 次听力，或错题本复听满 ${REVIEW_CHECKIN_MIN} 题`;
   switch (e.kind) {
     case 'done':

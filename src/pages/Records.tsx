@@ -274,7 +274,7 @@ function EmptyState() {
       <div className="card lr-empty enter" data-testid="records-empty">
         <img src={empty1x} srcSet={`${empty1x} 1x, ${empty2x} 2x`} width={180} height={150} alt="" aria-hidden="true" />
         <div className="serif lr-empty-t">还没有学习记录</div>
-        <p className="muted lr-empty-s">练完 1 套练听力或今日训练、<br />测 1 次听力，或错题本复听满 {REVIEW_CHECKIN_MIN} 题，<br />就会开始记录天数和正确率。</p>
+        <p className="muted lr-empty-s">练完 1 套练听力或完成今日训练（3 轮）、<br />测 1 次听力，或错题本复听满 {REVIEW_CHECKIN_MIN} 题，<br />就会开始记录天数和正确率。</p>
         <Link to="/practice" className="btn-gradient press">去练听力</Link>
         <Link to="/test" className="btn-secondary">去测听力</Link>
       </div>

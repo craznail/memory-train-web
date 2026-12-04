@@ -33,19 +33,22 @@ function storageKey(date: string): string {
 /** Build a 3-round plan: shuffle papers, ensure ≥1 with interference */
 export function buildDailyPlan(date: string): DailyPlan {
   const shuffled = [...PAPERS].sort(() => Math.random() - 0.5);
-  const picked = shuffled.slice(0, 3);
+  const withI = shuffled.filter((p) => p.withInterference && p.interference);
+  const rest = shuffled.filter((p) => !withI.includes(p));
+  // Guarantee at least one paper that actually has a math prompt, then fill.
+  const picked = [...withI.slice(0, 1), ...rest, ...withI.slice(1)].slice(0, 3);
   while (picked.length < 3) {
     picked.push(PAPERS[picked.length % PAPERS.length]);
   }
   const rounds: DailyRound[] = picked.map((p, i) => ({
     paperId: p.id,
-    // At least first or a random one has interference; force index 0 true, others follow paper flag or false
-    withInterference: i === 0 ? true : Boolean(p.withInterference && i === 1),
+    // Only enable 抗干扰 when the paper has a prompt; keep ≥1 such round when possible.
+    withInterference: Boolean(p.withInterference && p.interference && (i === 0 || i === 1)),
     done: false,
   }));
-  // Ensure at least one withInterference
   if (!rounds.some((r) => r.withInterference)) {
-    rounds[0].withInterference = true;
+    const idx = picked.findIndex((p) => p.withInterference && p.interference);
+    if (idx >= 0) rounds[idx].withInterference = true;
   }
   return {
     date,

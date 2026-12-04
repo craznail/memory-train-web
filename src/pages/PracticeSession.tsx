@@ -63,7 +63,7 @@ function PracticeRun({
     }
     return papers[0] ?? pickPaper(undefined, level);
   }, [papers, paperId, level]);
-  const session = useListenSession({ paper, mode: 'practice', enableInterference: true });
+  const session = useListenSession({ paper, mode: 'practice', enableInterference: paper.withInterference });
   const [feedbackMode, setFeedbackMode] = useState(false);
 
   /** Difficulty is chosen before listening; locked (grey) once playback starts. */
@@ -108,26 +108,6 @@ function PracticeRun({
         showFeedback={feedbackMode}
       />
 
-      <div className="card" style={{ padding: '12px 16px' }}>
-        <div className="muted">练习材料（不计分） · {LEVEL_LABEL[paper.level]}</div>
-        <div style={{ fontWeight: 700 }}>{paper.title}</div>
-        <div className="paper-chips" role="radiogroup" aria-label="选择试卷" data-testid="paper-chips">
-          {papers.map((p, i) => (
-            <button
-              key={p.id}
-              type="button"
-              role="radio"
-              aria-checked={p.id === paper.id}
-              className={p.id === paper.id ? 'paper-chip is-active' : 'paper-chip'}
-              disabled={locked}
-              onClick={() => onPaper(p.id)}
-            >
-              第 {i + 1} 套
-            </button>
-          ))}
-        </div>
-      </div>
-
       <div
         className={locked ? 'level-switch is-locked' : 'level-switch'}
         role="radiogroup"
@@ -148,6 +128,26 @@ function PracticeRun({
             {LEVEL_LABEL[l]}
           </button>
         ))}
+      </div>
+
+      <div className="card" style={{ padding: '12px 16px' }}>
+        <div className="muted">练习材料（不计分） · {LEVEL_LABEL[paper.level]}</div>
+        <div style={{ fontWeight: 700 }}>{paper.title}</div>
+        <div className="paper-chips" role="radiogroup" aria-label="选择试卷" data-testid="paper-chips">
+          {papers.map((p, i) => (
+            <button
+              key={p.id}
+              type="button"
+              role="radio"
+              aria-checked={p.id === paper.id}
+              className={p.id === paper.id ? 'paper-chip is-active' : 'paper-chip'}
+              disabled={locked}
+              onClick={() => onPaper(p.id)}
+            >
+              第 {i + 1} 套
+            </button>
+          ))}
+        </div>
       </div>
 
       {showPlayCard && (
