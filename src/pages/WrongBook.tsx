@@ -12,6 +12,7 @@ import correct2x from '../assets/illustrations/elephant-correct@2x.webp';
 import wrong1x from '../assets/illustrations/elephant-wrong@1x.webp';
 import wrong2x from '../assets/illustrations/elephant-wrong@2x.webp';
 import { isAnswerCorrect } from '../lib/scoring';
+import { recordReviewAnswer } from '../lib/records';
 import { playPassage, stopPlayback, type PlayStatus } from '../lib/audio';
 import { estimateDurationMs } from '../lib/coach';
 import {
@@ -234,6 +235,8 @@ function ReplayQuestion({
     if (result || !value.trim()) return;
     const correct = isAnswerCorrect(value, q.answer);
     const outcome = recordQuestionResult(paper, q, correct, 'review');
+    // 学习记录 (#18): replayed questions add up within the day (3 distinct = check-in).
+    recordReviewAnswer(q.id);
     setResult({ outcome, correct, remaining: wrongBookCount() });
   };
   useEffect(() => {

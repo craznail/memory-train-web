@@ -10,6 +10,7 @@ import { CoachReviewCard } from '../components/CoachReviewCard';
 import { getPaperById } from '../data/papers';
 import { useListenSession } from '../hooks/useListenSession';
 import { gradeAnswers, summarizePractice, isAnswerCorrect } from '../lib/scoring';
+import { recordPracticeSet } from '../lib/records';
 import {
   loadOrCreateDailyPlan,
   markRoundDone,
@@ -49,6 +50,8 @@ function RoundSession({
     const summary = summarizePractice(records);
     setRoundFeedback(`本轮 ${summary.correct}/${summary.total} 正确（不计分）`);
     const next = markRoundDone(plan, roundIndex);
+    // 学习记录 (#18): each finished round is one set; the last one finishes 今日训练.
+    recordPracticeSet(records, { dailyDone: next.completed });
     // brief pause then parent advances
     setTimeout(() => onRoundComplete(next), 800);
   };
