@@ -61,7 +61,7 @@ test('each level is numbered 第 1–6 套 in papersByLevel order', () => {
   }
 });
 
-/** Difficulty bands: see docs/listening-levels.md. Easy is short and arithmetic-free; medium is clearly longer. */
+/** Difficulty bands: see docs/listening-levels.md. Easy is short and arithmetic-free; medium stays on the #17/#22 band (shared with 测听力, not lengthened in #23). */
 test('papers fit the three-level difficulty standard', () => {
   const chars = (p: (typeof PAPERS)[number]) => p.passage.replace(/\s/g, '').length;
   const easy = papersByLevel('easy').map(chars);
@@ -69,7 +69,7 @@ test('papers fit the three-level difficulty standard', () => {
   const hard = papersByLevel('hard').map(chars);
   const avg = (a: number[]) => a.reduce((s, n) => s + n, 0) / a.length;
   for (const n of easy) assert.ok(n >= 16 && n <= 32, `easy length ${n}`);
-  for (const n of medium) assert.ok(n >= 80 && n <= 110, `medium length ${n}`);
+  for (const n of medium) assert.ok(n >= 50 && n <= 85, `medium length ${n}`);
   for (const n of hard) assert.ok(n >= 140 && n <= 180, `hard length ${n}`);
   assert.ok(avg(medium) > avg(easy) * 3, `medium ${avg(medium)} should be > 3× easy ${avg(easy)}`);
   assert.ok(avg(hard) > avg(easy) * 5, `hard ${avg(hard)} should be > 5× easy ${avg(easy)}`);
