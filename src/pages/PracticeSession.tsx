@@ -16,6 +16,15 @@ import { gradeAnswers, summarizePractice, isAnswerCorrect } from '../lib/scoring
 
 const LEVELS: PaperLevel[] = ['easy', 'medium', 'hard'];
 
+function LockIcon() {
+  return (
+    <svg className="level-lock" width="11" height="13" viewBox="0 0 12 14" aria-hidden="true">
+      <rect x="1.5" y="6" width="9" height="7" rx="1.6" fill="currentColor" />
+      <path d="M3.6 6V4.4a2.4 2.4 0 0 1 4.8 0V6" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 export function PracticeSession() {
   const [params, setParams] = useSearchParams();
   const raw = params.get('level') as PaperLevel | null;
@@ -104,6 +113,7 @@ function PracticeRun({
             disabled={locked}
             onClick={() => onLevel(l)}
           >
+            {locked && l === paper.level && <LockIcon />}
             {LEVEL_LABEL[l]}
           </button>
         ))}

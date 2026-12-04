@@ -37,12 +37,21 @@ interface PlayCardProps {
   replaying?: boolean;
 }
 /** v2 single-play card: 仅播放一次 → 播放中 → 已播放（disabled）. */
+const ReplayIcon = () => (
+  <svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M12 6V3L7 8l5 5V9c2.76 0 5 2.24 5 5a5 5 0 1 1-8.66-3.46l-1.51-1.51A7 7 0 1 0 12 6z" fill="#fff" />
+  </svg>
+);
+
 export function PlayCard({ phase, playedOnce, playStatus = 'idle', onPlay, img1x, img2x, note, onReplay, replaying = false }: PlayCardProps) {
   const canReplay = !!onReplay;
   const playing = phase === 'playing' || replaying;
   const played = playedOnce && !playing;
+  // data-state stays "played" when replay is available so existing callers keep working;
+  // the button itself uses data-kind="replay" and stays orange.
   const state = playing ? 'playing' : played ? 'played' : 'ready';
-  const label = playing ? (playStatus === 'loading' ? '加载中…' : '播放中…') : played ? '已播放' : '播放听力材料';
+  const replayReady = played && canReplay;
+  const label = playing ? (playStatus === 'loading' ? '加载中…' : '播放中…') : replayReady ? '再听一遍' : played ? '已播放' : '播放听力材料';
   return (
     <div className="card v2-play-card" data-testid="play-card" data-state={state}>
       <img className="bg" src={img1x} srcSet={`${img1x} 1x, ${img2x} 2x`} alt="" aria-hidden="true" />
@@ -54,8 +63,18 @@ export function PlayCard({ phase, playedOnce, playStatus = 'idle', onPlay, img1x
         </span>
         )}
         <div className="v2-play-row">
-          <button type="button" className="v2-play-btn press" data-state={state} disabled={playing || played} onClick={onPlay} aria-label={label}>
-            {played ? (
+          <button
+            type="button"
+            className="v2-play-btn press"
+            data-state={state}
+            data-kind={replayReady ? 'replay' : undefined}
+            disabled={playing || (played && !canReplay)}
+            onClick={replayReady ? onReplay : onPlay}
+            aria-label={label}
+          >
+            {replayReady ? (
+              <ReplayIcon />
+            ) : played ? (
               <svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z" fill="#fff" opacity="0.9" /></svg>
             ) : playing ? (
               <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1" fill="#fff" /><rect x="14" y="5" width="4" height="14" rx="1" fill="#fff" /></svg>
@@ -63,11 +82,7 @@ export function PlayCard({ phase, playedOnce, playStatus = 'idle', onPlay, img1x
               <svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z" fill="#fff" /></svg>
             )}
           </button>
-          {played && canReplay ? (
-            <button type="button" className="btn-soft v2-replay-btn press" onClick={onReplay}>
-              再听一遍
-            </button>
-          ) : state === 'ready' ? (
+          {replayReady ? null : state === 'ready' ? (
             <div className="v2-wave" aria-hidden="true">{WAVE.map((h, i) => <i key={i} style={{ height: h }} />)}</div>
           ) : (
             <span className="v2-play-state" role="status">{label}</span>

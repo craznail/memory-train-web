@@ -37,7 +37,7 @@ export function QuestionCard({
 
       {question.choices ? (
         <div className="stack" style={{ gap: 8 }}>
-          {question.choices.map((c) => {
+          {question.choices.map((c, i) => {
             let cls = 'option-btn';
             if (value === c) cls += ' selected';
             if (showFeedback) {
@@ -52,7 +52,8 @@ export function QuestionCard({
                 disabled={showFeedback}
                 onClick={() => onChange(c)}
               >
-                {c}
+                <span className="letter" aria-hidden="true">{String.fromCharCode(65 + i)}</span>
+                <span>{c}</span>
               </button>
             );
           })}

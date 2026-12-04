@@ -193,7 +193,9 @@ select.input-field {
 }
 
 .option-btn {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 12px;
   width: 100%;
   padding: 12px 14px;
   border-radius: var(--radius-md);
@@ -203,6 +205,25 @@ select.input-field {
   font-size: var(--font-body);
   color: var(--color-text);
 }
+.option-btn .letter {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  background: var(--color-primary-soft);
+  color: var(--color-primary-text);
+  font-weight: 700;
+  font-size: 14px;
+}
+.option-btn.selected .letter,
+.option-btn.correct .letter,
+.option-btn.wrong .letter { color: #fff; }
+.option-btn.selected .letter { background: var(--color-primary); }
+.option-btn.correct .letter { background: var(--color-success); }
+.option-btn.wrong .letter { background: var(--color-error); }
+
 
 .option-btn.selected {
   border-color: var(--color-primary);
@@ -662,6 +683,7 @@ img.fade-in {
 .v2-play-btn { width: 72px; height: 72px; border-radius: 50%; display: grid; place-items: center; background: var(--gradient-primary); box-shadow: var(--shadow-button), 0 0 0 10px rgba(255, 236, 214, 0.7); color: #fff; flex-shrink: 0; }
 .v2-play-btn:disabled { cursor: not-allowed; }
 .v2-play-btn[data-state='played'] { background: #CDBBAE; box-shadow: 0 0 0 10px rgba(255, 249, 242, 0.7); }
+.v2-play-btn[data-kind='replay'] { background: var(--gradient-primary); box-shadow: var(--shadow-button), 0 0 0 10px rgba(255, 236, 214, 0.7); cursor: pointer; }
 .v2-play-btn[data-state='playing'] { animation: play-bar-pulse 1.6s ease-in-out infinite; }
 .v2-play-state { padding: 6px 12px; border-radius: var(--radius-pill); background: rgba(255, 249, 242, 0.92); font-size: var(--font-body); font-weight: 700; color: var(--color-text); }
 .v2-wave { display: flex; align-items: center; gap: 3px; height: 34px; }
@@ -756,7 +778,6 @@ img.fade-in {
 .cmp-col.after .tag { background: var(--color-primary-soft); color: var(--color-primary-text); }
 .cmp-col .num strong { font-size: 44px; font-weight: 900; color: var(--color-primary-score); line-height: 1; }
 .cmp-col .num span { font-size: 20px; color: var(--color-text-secondary); }
-.cmp-col img { width: 96px; height: 80px; object-fit: contain; }
 .cmp-delta { display: flex; flex-direction: column; align-items: center; gap: 2px; font-weight: 900; font-size: 18px; color: var(--color-primary-score); }
 .route-dots { display: flex; justify-content: space-between; position: relative; }
 .route-dots::before { content: ''; position: absolute; top: 17px; left: 10%; right: 10%; border-top: 2px dashed var(--color-track); }
@@ -781,14 +802,28 @@ img.fade-in {
 .cmp-flat p { font-weight: 700; color: var(--color-text); margin-top: 6px; }
 
 /* 测听力试卷选择（#12，v2 简洁胶囊） */
-.paper-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-.paper-chip { padding: 6px 14px; border-radius: var(--radius-pill); border: 1.5px solid var(--color-track); background: var(--color-card); color: var(--color-primary-text); font-size: var(--font-aux); font-weight: 700; cursor: pointer; }
+.paper-chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+.paper-chip { padding: 6px 10px; width: 100%; text-align: center; border-radius: var(--radius-pill); border: 1.5px solid var(--color-track); background: var(--color-card); color: var(--color-primary-text); font-size: var(--font-aux); font-weight: 700; cursor: pointer; }
 .paper-chip.is-active { background: var(--color-primary); border-color: var(--color-primary); color: #fff; box-shadow: var(--shadow-button); }
 .paper-chip:disabled:not(.is-active) { opacity: 0.55; cursor: default; }
 
-/* 练听力 v2（follow-up）：难度条在播放卡上方，开始播放后整体变灰锁定 */
-.level-switch.is-locked { filter: grayscale(1); opacity: 0.6; }
+/* 练听力 v2（#19）：锁定后浅橙底深棕字 + 小锁，保证 AA；未选项降低透明度但不靠灰底白字 */
 .level-switch.is-locked .level-seg { cursor: not-allowed; }
+.level-switch.is-locked .level-seg.is-active {
+  background: var(--color-primary-soft);
+  color: var(--color-text);
+  box-shadow: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+/* 不用整体 opacity：在浅橙底上会把对比度降到 2:1 以下。次要字色 5.81:1，看起来更轻且可达标。 */
+.level-switch.is-locked .level-seg:not(.is-active) {
+  color: var(--color-text-secondary);
+  font-weight: 600;
+}
 .v2-replay-btn { height: 40px; padding: 0 18px; width: auto; font-size: var(--font-body); }
-.cmp-col.calm img { object-fit: cover; object-position: 78% 40%; border-radius: 12px; }
+/* 对比卡两侧统一用去底整只大象，contain + 同一高度（#19） */
+.cmp-col img { width: 96px; height: 88px; object-fit: contain; object-position: center bottom; }
 .cmp-encourage { text-align: center; font-weight: 700; color: var(--color-text); }
