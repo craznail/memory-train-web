@@ -171,6 +171,28 @@ export function recentDays(state: RecordsState, today: string, n = 7): DayView[]
   return Array.from({ length: n }, (_, i) => dayView(state, addDays(today, i - (n - 1)), today));
 }
 
+/** Subtitle under 每日练习量. The "还没开始记" line is only for the first recorded day (no calendar day after `since` yet). */
+export const VOLUME_PLACEHOLDER = '这几天没有记录，不是你没练，是还没开始记。';
+
+export function volumeHint(days: readonly DayView[], since: string, today: string): {
+  cap: string;
+  placeholder: boolean;
+  total: number;
+  counted: number;
+  avg: string;
+} {
+  const hasNone = days.some((d) => d.none);
+  const total = days.reduce((a, d) => a + d.sets, 0);
+  const counted = days.filter((d) => !d.none).length;
+  return {
+    cap: hasNone ? (since === today ? '今天起' : `${shortDay(since)} 起`) : '近 7 天',
+    placeholder: hasNone && today <= since,
+    total,
+    counted,
+    avg: (total / Math.max(1, counted)).toFixed(1),
+  };
+}
+
 /** Rounded percent, null when nothing was answered (never NaN). */
 export function pct(correct: number, answered: number): number | null {
   return answered > 0 ? Math.round((correct / answered) * 100) : null;

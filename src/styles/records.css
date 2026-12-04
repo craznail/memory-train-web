@@ -83,3 +83,4 @@
 .wb-entry.is-multi { align-items: center; min-height: 72px; padding-top: 10px; padding-bottom: 10px; }
 .wb-entry.is-multi .wb-entry-s { line-height: 1.5; }
 .lr-today { max-width: 200px; white-space: normal; line-height: 1.4; }
+.lr-nowrap { white-space: nowrap; }

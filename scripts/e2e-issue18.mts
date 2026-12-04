@@ -84,6 +84,26 @@ async function replay(qid: string, correct = true) {
   await page.getByRole('button', { name: '提交答案' }).click();
   await page.waitForSelector('[data-testid="wrongbook-feedback"]');
 }
+/** True when every character of `word` shares the same line inside `root`. */
+const wordStaysTogether = async (root: ReturnType<typeof page.locator>, word: string) =>
+  root.evaluate((el, w) => {
+    const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    let node: Node | null;
+    while ((node = walk.nextNode())) {
+      const text = node.textContent ?? '';
+      const i = text.indexOf(w);
+      if (i < 0) continue;
+      const a = document.createRange();
+      a.setStart(node, i);
+      a.setEnd(node, i + 1);
+      const b = document.createRange();
+      b.setStart(node, i + w.length - 1);
+      b.setEnd(node, i + w.length);
+      return Math.abs(a.getBoundingClientRect().top - b.getBoundingClientRect().top) < 1.5;
+    }
+    return false;
+  }, word);
+
 const noOverflow = async (label: string) => {
   const w = await page.evaluate(() => ({ s: document.documentElement.scrollWidth, c: document.documentElement.clientWidth }));
   assert.ok(w.s <= w.c, `${label}: horizontal overflow ${w.s} > ${w.c}`);
@@ -145,6 +165,13 @@ await shot('A5-report-progress-1of3');
 await go('/records');
 assert.match(await page.locator('[data-testid="lr-banner"]').innerText(), /错题本已复听 1\/3 题/);
 await shot('A6-records-progress-banner');
+{
+  const text = await body();
+  assert.match(text, /近 7 天共\s*1\s*套/);
+  assert.doesNotMatch(text, /还没开始记/);
+  assert.match(text, /完成今日训练（3 轮）/);
+  assert.match(text, /学习记录从这次更新开始/);
+}
 await replay(wrongIds[0]);                                    // same question again: still 1/3
 assert.equal((await records()).days['2026-12-02'].review.length, 1, 'same question twice counts once');
 await replay(wrongIds[1]);
@@ -188,6 +215,10 @@ await go('/report');
 assert.equal(await entryState(), 'todo');
 assert.match(await entry().innerText(), /已连续\s*3\s*天/);
 await shot('A8-report-todo-evening-day4');
+await go('/records');
+assert.ok(await wordStaysTogether(page.locator('[data-testid="lr-banner"] .lr-today'), '接上'), '接上 stays on one line');
+assert.match(await page.locator('[data-testid="lr-banner"]').innerText(), /今天还没打卡[\s\S]*任一项都能接上/);
+await shot('A8-records-todo-pill');
 
 // ---- Day 5: a whole day skipped → broken; then 今日训练: 1–2 rounds do not count, 3 rounds do ----
 await at('2026-12-05T09:00:00+08:00');
@@ -198,6 +229,13 @@ assert.match(await page.locator('[data-testid="lr-streak"]').innerText(), /^0/);
 assert.match(await page.locator('[data-testid="lr-week"]').innerText(), /最长连续\s*3\s*天/);
 assert.match(await page.locator('[data-testid="lr-week"]').innerText(), /累计打卡\s*3\s*天/);
 assert.match(await body(), /连续打卡在这天中断/);
+{
+  const text = await body();
+  assert.match(text, /近 7 天共\s*1\s*套/);
+  assert.doesNotMatch(text, /还没开始记/);
+  assert.match(text, /完成今日训练（3 轮）/);
+  assert.ok(await wordStaysTogether(page.locator('[data-testid="lr-banner"] .lr-today'), '开始'), '开始 stays on one line');
+}
 await shot('A9-records-broken-day5');
 log.push('PASS skipped day: streak 0, longest 3, total 3, row says 连续打卡在这天中断');
 
@@ -331,6 +369,9 @@ await seed('/records', full, fullTests, 0);
   assert.match(await page.locator('[data-testid="lr-list"]').innerText(), /这天没练/);
   assert.ok(await page.getByRole('button', { name: '显示更早的记录' }).count(), 'older rows hidden behind the button');
   assert.doesNotMatch(t, /NaN/);
+  assert.match(t, /完成今日训练（3 轮）/);
+  assert.match(t, /近 7 天共\s*13\s*套/);
+  assert.doesNotMatch(t, /还没开始记/);
   await noOverflow('records full');
   const dots = await page.locator('.lr-dot').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
   assert.ok(dots.every((x) => x && /(已打卡|未打卡|没有记录)$/.test(x)), `dots have text labels ${dots}`);
@@ -364,6 +405,7 @@ await seed('/records', { v: 1, since: '2026-12-04', days: { '2026-12-04': d({ se
   assert.match(t, /学习记录从这次更新开始/);
   assert.equal(await page.locator('.lr-day.is-none').count(), 6);
   assert.match(t, /这几天没有记录，不是你没练，是还没开始记/);
+  assert.match(t, /完成今日训练（3 轮）/);
   assert.match(t, /目前只有 1 次测听力成绩/);
   assert.match(t, /练习没有记录/);
   assert.match(t, /测听力 64 分/);

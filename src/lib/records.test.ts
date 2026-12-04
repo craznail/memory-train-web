@@ -141,6 +141,34 @@ describe('views', () => {
     const w = R.recentDays(state({}, '2026-11-01'), '2026-12-04');
     assert.ok(w.every((d) => !d.none && d.sets === 0 && !d.checkedIn));
   });
+  it('volumeHint: "还没开始记" only when no calendar day after `since` yet', () => {
+    const first = R.recentDays(state({ '2026-12-04': day({ sets: 1, answered: 5, correct: 4 }) }, '2026-12-04'), '2026-12-04');
+    const ph = R.volumeHint(first, '2026-12-04', '2026-12-04');
+    assert.equal(ph.placeholder, true);
+    assert.equal(ph.cap, '今天起');
+
+    // A6/A9-like: placeholders remain before `since`, but days after `since` already exist (including 0-set days)
+    const later = R.recentDays(state({
+      '2026-12-01': day({ sets: 1, answered: 5, correct: 2 }),
+      '2026-12-02': day({ tests: 1 }),
+    }, '2026-12-01'), '2026-12-05');
+    const st = R.volumeHint(later, '2026-12-01', '2026-12-05');
+    assert.equal(st.placeholder, false);
+    assert.equal(st.cap, '12/01 起');
+    assert.equal(st.total, 1);
+    assert.equal(st.counted, 5);
+    assert.equal(st.avg, '0.2');
+
+    const full = R.recentDays(state({
+      '2026-11-28': day({ sets: 2 }), '2026-11-30': day({ sets: 3 }), '2026-12-01': day({ sets: 2 }),
+      '2026-12-02': day({ sets: 1 }), '2026-12-03': day({ sets: 3 }), '2026-12-04': day({ sets: 2 }),
+    }, '2026-11-01'), '2026-12-04');
+    const f = R.volumeHint(full, '2026-11-01', '2026-12-04');
+    assert.equal(f.placeholder, false);
+    assert.equal(f.cap, '近 7 天');
+    assert.equal(f.total, 13);
+    assert.equal(f.avg, '1.9');
+  });
   it('practiceTrend: one point per practice day = correct ÷ answered, skips days without practice', () => {
     const s = state({
       '2026-12-01': day({ sets: 2, answered: 10, correct: 7 }),

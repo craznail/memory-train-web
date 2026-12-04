@@ -15,6 +15,8 @@ import {
   recentDays,
   shortDay,
   testTrend,
+  volumeHint,
+  VOLUME_PLACEHOLDER,
   weekdayLabel,
   type DayRow,
   type DayView,
@@ -51,9 +53,9 @@ function Banner({ entry, todaySets }: { entry: EntryState; todaySets: number }) 
     ) : kind === 'progress' || kind === 'zero-progress' ? (
       <div className="lr-today is-todo">错题本已复听 {review}/{REVIEW_CHECKIN_MIN} 题</div>
     ) : kind === 'todo' ? (
-      <div className="lr-today is-todo">今天还没打卡，任一项都能接上</div>
+      <div className="lr-today is-todo">今天还没打卡<br /><span className="lr-nowrap">任一项都能接上</span></div>
     ) : (
-      <div className="lr-today is-zero">今天还没打卡，任一项都能开始</div>
+      <div className="lr-today is-zero">今天还没打卡<br /><span className="lr-nowrap">任一项都能开始</span></div>
     );
   return (
     <section className="card report-banner lr-banner" aria-label="连续打卡" data-testid="lr-banner" data-state={kind}>
@@ -83,7 +85,7 @@ function Week({ days, longest, total }: { days: DayView[]; longest: number; tota
         })}
       </ul>
       <p className="lr-rule">
-        当天完成任一项就算打卡：<br />练完 1 套练听力、完成今日训练、<br />测 1 次听力，或错题本复听满 {REVIEW_CHECKIN_MIN} 题。<br />中途退出的一套不算，错题本按已作答题数累计。
+        当天完成任一项就算打卡：<br />练完 1 套练听力、完成今日训练（3 轮）、<br />测 1 次听力，或错题本复听满 {REVIEW_CHECKIN_MIN} 题。<br />中途退出的一套不算，错题本按已作答题数累计。
       </p>
       <div className="lr-meta">
         <span>最长连续 <b>{longest}</b> 天</span>
@@ -95,14 +97,11 @@ function Week({ days, longest, total }: { days: DayView[]; longest: number; tota
 
 function Bars({ days, since, today }: { days: DayView[]; since: string; today: string }) {
   const max = Math.max(3, ...days.map((d) => d.sets));
-  const hasNone = days.some((d) => d.none);
-  const total = days.reduce((a, d) => a + d.sets, 0);
-  const counted = days.filter((d) => !d.none).length;
-  const cap = hasNone ? (since === today ? '今天起' : `${shortDay(since)} 起`) : '近 7 天';
+  const hint = volumeHint(days, since, today);
   const label = days.map((d) => (d.none ? `${shortDay(d.day)} 没有记录` : `${shortDay(d.day)} ${d.sets} 套`)).join('，');
   return (
     <section className="card" aria-labelledby="vol-h" data-testid="lr-volume">
-      <div className="v2-section-h"><h2 id="vol-h">每日练习量</h2><span>{cap}</span></div>
+      <div className="v2-section-h"><h2 id="vol-h">每日练习量</h2><span>{hint.cap}</span></div>
       <div className="lr-bars" role="img" aria-label={`每日练习量：${label}`}>
         {days.map((d) => (
           <div key={d.day} className={`lr-col${d.isToday ? ' is-today' : ''}`}>
@@ -123,10 +122,10 @@ function Bars({ days, since, today }: { days: DayView[]; since: string; today: s
       <div className="lr-xl" aria-hidden="true">
         {days.map((d) => <span key={d.day} className={d.isToday ? 'is-today' : ''}>{d.isToday ? '今天' : d.none ? '' : shortDay(d.day)}</span>)}
       </div>
-      <p className="lr-sub">
-        {hasNone
-          ? '这几天没有记录，不是你没练，是还没开始记。'
-          : <>近 7 天共 <b>{total}</b> 套 · 日均 {(total / Math.max(1, counted)).toFixed(1)} 套。</>}
+      <p className="lr-sub" data-testid="lr-volume-hint">
+        {hint.placeholder
+          ? VOLUME_PLACEHOLDER
+          : <>近 7 天共 <b>{hint.total}</b> 套 · 日均 {hint.avg} 套。</>}
       </p>
     </section>
   );

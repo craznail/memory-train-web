@@ -86,6 +86,9 @@ describe('学习记录 page', () => {
     assert.match(html, /没有练听力套数/);
     assert.doesNotMatch(html, /NaN|undefined/);
     assert.doesNotMatch(html, /data-testid="lr-first-open"/, 'a full week of data has no 从这次更新开始 note');
+    assert.match(html, /完成今日训练（3 轮）/);
+    assert.match(html, /近 7 天共 <b>\d+<\/b> 套 · 日均 /);
+    assert.doesNotMatch(html, /还没开始记/);
   });
 
   it('first open (old user): note, dashed placeholders, today only, 1 test point', () => {
@@ -99,12 +102,25 @@ describe('学习记录 page', () => {
     assert.match(html, /aria-label="周[一二三四五六日]没有记录"/);
     assert.match(html, /这几天没有记录，不是你没练，是还没开始记/);
     assert.match(html, /今天起/);
+    assert.match(html, /完成今日训练（3 轮）/);
     assert.match(html, /目前只有 1 次测听力成绩/);
     assert.match(html, /再测 1 次，这里就会画出成绩变化/);
     assert.match(html, /练习没有记录/);
     assert.match(html, new RegExp(`记录从 ${R.shortDay(TODAY)} 开始`));
     assert.match(html, /测听力 64 分/);
     assert.match(html, /data-testid="lr-streak"><strong>1<\/strong>/);
+  });
+
+  it('volume hint after the start date uses 近 7 天共 n 套, not 还没开始记', () => {
+    installStorage({
+      'memory-train-records': rec(ago(4), { [ago(4)]: d({ sets: 1, answered: 5, correct: 2 }), [ago(2)]: d({ tests: 1 }) }),
+      'memory-train-score-history': hist(score(70, ago(2))),
+    });
+    const html = render(createElement(Records));
+    assert.match(html, /学习记录从这次更新开始/);
+    assert.match(html, /近 7 天共 <b>1<\/b> 套 · 日均 0\.2 套/);
+    assert.doesNotMatch(html, /还没开始记/);
+    assert.match(html, /完成今日训练（3 轮）/);
   });
 
   it('days with no practice: 这天没练 / 连续打卡在这天中断, never NaN', () => {
@@ -136,7 +152,9 @@ describe('学习记录 page', () => {
     const html = render(createElement(Records));
     assert.doesNotMatch(html, /data-testid="records-empty"/);
     assert.match(html, /data-testid="lr-streak"><strong>0<\/strong>/);
-    assert.match(html, /今天还没打卡，任一项都能开始/);
+    assert.match(html, /今天还没打卡/);
+    assert.match(html, /任一项都能开始/);
+    assert.match(html, /lr-nowrap/);
     assert.match(html, /最近 2 次测听力/);
   });
 
