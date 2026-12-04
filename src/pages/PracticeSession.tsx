@@ -13,6 +13,7 @@ import { pickPaper, LEVEL_LABEL } from '../data/papers';
 import type { PaperLevel } from '../types';
 import { useListenSession } from '../hooks/useListenSession';
 import { gradeAnswers, summarizePractice, isAnswerCorrect } from '../lib/scoring';
+import { recordQuestionResult } from '../lib/wrongBook';
 
 const LEVELS: PaperLevel[] = ['easy', 'medium', 'hard'];
 
@@ -73,6 +74,8 @@ function PracticeRun({
 
   const onNext = () => {
     if (!feedbackMode) {
+      // 错题本 (#16): the answer is revealed now, so it is recorded now (once per question).
+      if (q && value.trim()) recordQuestionResult(paper, q, isAnswerCorrect(value, q.answer), 'practice');
       setFeedbackMode(true);
       return;
     }
