@@ -60,7 +60,11 @@ const passInterference = async (sel: string) => {
 const assertPlayedReplay = async (label: string) => {
   const card = page.locator('[data-testid="play-card"]');
   assert.equal(await card.getAttribute('data-state'), 'played', `${label}: play card should stay played`);
-  assert.match(await card.innerText(), /再听一遍/);
+  const btn = card.locator('.v2-play-btn');
+  assert.equal(await btn.getAttribute('data-kind'), 'replay', `${label}: should use the #19 orange replay button`);
+  assert.equal(await btn.getAttribute('aria-label'), '再听一遍');
+  assert.equal(await card.locator('.v2-replay-btn').count(), 0, `${label}: no capsule beside the button`);
+  assert.match(await card.innerText(), /没听清可以再听一遍/);
   assert.doesNotMatch(await card.innerText(), /请集中注意力/);
 };
 const playOnce = async () => {
