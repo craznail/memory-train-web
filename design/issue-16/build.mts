@@ -99,11 +99,11 @@ const replay = (o: { sel: string; mode: 'none' | 'ok' | 'bad'; n: number; below:
 };
 const cta = (t: string, dis = false) => `<button type="button" class="btn-gradient btn-cta press" ${dis ? 'disabled' : ''}>${t}${dis ? '' : chev}</button>`;
 replay({ name: '02-replay-answering', t: '回放-作答', sel: '下午两点', mode: 'none', n: 0, below: cta('提交答案') });
-replay({ name: '03-feedback-correct-1', t: '回放-答对第1次', sel: '下午两点', mode: 'ok', n: 1, below: fb(true, '答对了！', '再答对 1 次就移出错题本') + cta('下一题') });
+replay({ name: '03-feedback-correct-1', t: '回放-答对第1次', sel: '下午两点', mode: 'ok', n: 1, below: fb(true, '答对了！', '已答对 1 次，明天再来一次') + cta('下一题') });
 replay({ name: '04-feedback-removed', t: '回放-答对第2次移出', sel: '下午两点', mode: 'ok', n: 2,
-  below: fb(true, '又答对了！', '这道题掌握了') + `<div class="wb-toast" role="status"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#8FE3A2"/><path d="M7.5 12.3l3 3 6-6.3" fill="none" stroke="#2B1A12" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>已移出错题本，还剩 6 题</div>` + cta('下一题') });
-replay({ name: '05-feedback-wrong', t: '回放-答错', sel: '中午十二点', mode: 'bad', n: 1,
-  below: fb(false, '答错了，正确答案是「下午两点」', '这题还在错题本里，下次再试') + cta('下一题') });
+  below: fb(true, '连续答对 2 次！', '这道题掌握了') + `<div class="wb-toast" role="status"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#8FE3A2"/><path d="M7.5 12.3l3 3 6-6.3" fill="none" stroke="#2B1A12" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>已移出错题本，还剩 6 题</div>` + cta('下一题') });
+replay({ name: '05-feedback-wrong', t: '回放-答错', sel: '中午十二点', mode: 'bad', n: 0,
+  below: fb(false, '答错了，正确答案是「下午两点」', '需连续答对 2 次，明天从 0/2 再来') + cta('下一题') });
 
 // ---- 空状态 ----
 const empty = `<div class="app-shell">${back('首页')}${title('错题本')}<main class="stack"><div class="card report-empty enter"><img src="elephant-empty@1x.webp" srcset="elephant-empty@1x.webp 1x, elephant-empty@2x.webp 2x" width="180" height="150" alt="" aria-hidden="true">
