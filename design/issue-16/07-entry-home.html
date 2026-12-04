@@ -1,0 +1,630 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>首页入口</title>
+<link rel="stylesheet" href="../../src/styles/global.css"><link rel="stylesheet" href="wrongbook.css"></head><body><link rel="preload" as="image" href="../../src/assets/icons/icon-score-bars.svg"/><link rel="preload" as="image" imageSrcSet="../../src/assets/illustrations/hero-elephant-landscape@1x.webp 1x, ../../src/assets/illustrations/hero-elephant-landscape@2x.webp 2x" fetchPriority="high"/><link rel="preload" as="image" imageSrcSet="../../src/assets/illustrations/icon-test-headphones@1x.webp 1x, ../../src/assets/illustrations/icon-test-headphones@2x.webp 2x"/><link rel="preload" as="image" href="../../src/assets/icons/icon-method-chunking.svg"/><link rel="preload" as="image" href="../../src/assets/icons/icon-connector.svg"/><link rel="preload" as="image" href="../../src/assets/icons/icon-method-association.svg"/><link rel="preload" as="image" href="../../src/assets/icons/icon-method-story.svg"/><link rel="preload" as="image" href="../../src/assets/icons/icon-method-encoding.svg"/><link rel="preload" as="image" href="../../src/assets/icons/icon-method-imagery.svg"/><link rel="preload" as="image" href="../../src/assets/icons/icon-method-palace.svg"/><link rel="preload" as="image" href="../../src/assets/icons/icon-entry-practice.svg"/><link rel="preload" as="image" href="../../src/assets/icons/icon-entry-report.svg"/><link rel="preload" as="image" href="../../src/assets/icons/icon-entry-settings.svg"/><div class="app-shell home"><header class="home-hdr enter"><div class="home-hdr-row"><h1 class="page-title">早上好</h1><div class="score-badge" role="img" aria-label="记忆分：完成一次「测听力」后生成分数" title="记忆分：完成一次「测听力」后生成分数"><img src="../../src/assets/icons/icon-score-bars.svg" alt="" aria-hidden="true" width="15" height="15"/><span class="score-badge-label">记忆分</span><span class="score-badge-num">72</span><style>
+        .score-badge {
+          display: flex;
+          align-items: center;
+          gap: 6px;
+          height: 30px;
+          padding: 0 12px;
+          margin-top: 2px;
+          border-radius: var(--radius-pill);
+          background: linear-gradient(180deg, #FFFBF5, #FEF2E4);
+          border: 1px solid rgba(255, 255, 255, 0.9);
+          box-shadow: var(--shadow-badge);
+          flex-shrink: 0;
+        }
+        .score-badge-label { font-size: var(--font-aux); color: var(--color-text); }
+        .score-badge-num {
+          font-size: 20px;
+          font-weight: 800;
+          line-height: 1;
+          color: var(--color-primary-score);
+          min-width: 1ch;
+        }
+      </style></div></div><p class="page-sub home-sub">每一次专注的聆听，都是更强大记忆力的开始。</p></header><a class="home-hero press enter" aria-label="今日训练，进度 2/3，继续" href="#" data-discover="true"><img class="home-hero-bg" src="../../src/assets/illustrations/hero-elephant-landscape@1x.webp" srcSet="../../src/assets/illustrations/hero-elephant-landscape@1x.webp 1x, ../../src/assets/illustrations/hero-elephant-landscape@2x.webp 2x" width="347" height="170" alt="" aria-hidden="true" fetchPriority="high"/><span class="home-hero-in"><span class="serif home-hero-t">今日训练</span><span class="home-hero-s">听一段语音，<br/>回忆时间、人物、地点、数字</span><span class="home-progress"><span class="home-progress-n"><b>2</b>/3</span><span class="home-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="3" aria-valuenow="2" aria-label="今日进度"><span class="home-progress-fill" style="width:67%"></span></span></span><span class="btn-gradient home-hero-btn">继续 <svg width="7" height="12" viewBox="0 0 7 12" aria-hidden="true"><path d="M1 1l5 5-5 5" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg></span></span></a><a class="card home-test press enter" href="#" data-discover="true"><img class="home-test-land" src="../../src/assets/illustrations/test-card-landscape@1x.webp" srcSet="../../src/assets/illustrations/test-card-landscape@1x.webp 1x, ../../src/assets/illustrations/test-card-landscape@2x.webp 2x" width="150" height="68" alt="" aria-hidden="true" loading="lazy"/><span class="home-test-icon"><img src="../../src/assets/illustrations/icon-test-headphones@1x.webp" srcSet="../../src/assets/illustrations/icon-test-headphones@1x.webp 1x, ../../src/assets/illustrations/icon-test-headphones@2x.webp 2x" width="44" height="44" alt="" aria-hidden="true"/></span><span class="home-test-body"><span class="serif home-test-t">测听力</span><span class="home-test-s">测出你的听觉记忆水平</span></span><span class="home-test-chev"><svg width="7" height="12" viewBox="0 0 7 12" aria-hidden="true"><path d="M1 1l5 5-5 5" fill="none" stroke="#5A3A2C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg></span></a><a href="#" class="card enter  wb-entry press" aria-label="错题本，7 题待复习">
+<img src="icon-entry-wrongbook.svg" alt="" aria-hidden="true" width="44" height="44"><span class="wb-entry-body"><span class="serif wb-entry-t">错题本</span>
+<span class="wb-entry-s"><b>7</b> 题待复习</span></span><span class="wb-entry-chev"><svg class="chev" width="9" height="15" viewBox="0 0 7 12" aria-hidden="true"><path d="M1 1l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span></a><section class="home-sec enter"><div class="home-sec-hd"><h2 class="serif">学方法</h2><a class="home-sec-more" href="#" data-discover="true"><span class="cap-full">探索 6 种记忆方法，构建你的记忆力体系</span><span class="cap-short">探索 6 种记忆方法</span> <svg width="7" height="12" viewBox="0 0 7 12" aria-hidden="true"><path d="M1 1l5 5-5 5" fill="none" stroke="#6B5449" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg></a></div><nav class="method-strip" aria-label="学方法"><ol class="method-strip-row"><li class="method-strip-item"><a class="method-strip-link" aria-label="信息分组：把杂乱变有序" href="#" data-discover="true"><img src="../../src/assets/icons/icon-method-chunking.svg" alt="" aria-hidden="true" width="46" height="46"/><span class="method-strip-name">分组</span><span class="method-strip-desc">把杂乱变有序</span></a></li><li class="method-strip-item"><img class="method-strip-conn" src="../../src/assets/icons/icon-connector.svg" alt="" aria-hidden="true" width="8" height="6"/><a class="method-strip-link" aria-label="联想记忆：让记忆更生动" href="#" data-discover="true"><img src="../../src/assets/icons/icon-method-association.svg" alt="" aria-hidden="true" width="46" height="46"/><span class="method-strip-name">联想</span><span class="method-strip-desc">让记忆更生动</span></a></li><li class="method-strip-item"><img class="method-strip-conn" src="../../src/assets/icons/icon-connector.svg" alt="" aria-hidden="true" width="8" height="6"/><a class="method-strip-link" aria-label="故事串联：用故事串信息" href="#" data-discover="true"><img src="../../src/assets/icons/icon-method-story.svg" alt="" aria-hidden="true" width="46" height="46"/><span class="method-strip-name">故事</span><span class="method-strip-desc">用故事串信息</span></a></li><li class="method-strip-item"><img class="method-strip-conn" src="../../src/assets/icons/icon-connector.svg" alt="" aria-hidden="true" width="8" height="6"/><a class="method-strip-link" aria-label="信息编码：把信息变代码" href="#" data-discover="true"><img src="../../src/assets/icons/icon-method-encoding.svg" alt="" aria-hidden="true" width="46" height="46"/><span class="method-strip-name">编码</span><span class="method-strip-desc">把信息变代码</span></a></li><li class="method-strip-item"><img class="method-strip-conn" src="../../src/assets/icons/icon-connector.svg" alt="" aria-hidden="true" width="8" height="6"/><a class="method-strip-link" aria-label="图像化：在脑中看见它" href="#" data-discover="true"><img src="../../src/assets/icons/icon-method-imagery.svg" alt="" aria-hidden="true" width="46" height="46"/><span class="method-strip-name">成像</span><span class="method-strip-desc">在脑中看见它</span></a></li><li class="method-strip-item"><img class="method-strip-conn" src="../../src/assets/icons/icon-connector.svg" alt="" aria-hidden="true" width="8" height="6"/><a class="method-strip-link" aria-label="记忆宫殿：建立记忆宫殿" href="#" data-discover="true"><img src="../../src/assets/icons/icon-method-palace.svg" alt="" aria-hidden="true" width="46" height="46"/><span class="method-strip-name">记忆宫殿</span><span class="method-strip-desc">建立记忆宫殿</span></a></li></ol><style>
+        .method-strip {
+          margin: 0 calc(-1 * var(--page-x));
+          background: linear-gradient(180deg, rgba(255, 252, 247, 0.92), rgba(254, 245, 234, 0.92));
+          border-top: var(--border-card);
+          border-bottom: var(--border-card);
+          box-shadow: var(--shadow-card);
+          overflow-x: auto;
+          overscroll-behavior-x: contain;
+          scroll-snap-type: x proximity;
+          scrollbar-width: none;
+        }
+        .method-strip::-webkit-scrollbar { display: none; }
+        .method-strip-row {
+          list-style: none;
+          display: grid;
+          grid-template-columns: repeat(6, minmax(0, 1fr));
+          padding: 10px 0 9px;
+          min-width: 100%;
+        }
+        .method-strip-item { position: relative; scroll-snap-align: start; min-width: 0; }
+        .method-strip-link {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          text-align: center;
+          min-height: 44px;
+          padding: 0 1px;
+        }
+        .method-strip-conn {
+          position: absolute;
+          left: -4px;
+          top: 20px;
+          opacity: 0.9;
+        }
+        .method-strip-item img:not(.method-strip-conn) { width: min(46px, 100%); height: auto; }
+        .method-strip-name {
+          margin-top: 5px;
+          font-size: 12.5px;
+          font-weight: 700;
+          line-height: 1.25;
+          white-space: nowrap;
+        }
+        .method-strip-desc {
+          margin-top: 2px;
+          font-size: 10px;
+          line-height: 1.3;
+          letter-spacing: -0.2px;
+          color: var(--color-text-tertiary);
+          white-space: nowrap;
+          align-self: center;
+        }
+        .method-strip-link { overflow: visible; }
+        @media (max-width: 359px) {
+          .method-strip-desc { display: none; }
+        }
+      </style></nav></section><section class="home-sec enter"><div class="home-sec-hd"><h2 class="serif">练习台</h2><span class="home-sec-more"><span class="cap-full">多样化练习，提升你的听觉记忆能力</span><span class="cap-short">多样化练习，提升听觉记忆</span></span></div><div class="home-grid"><a class="card studio-card studio-card--home press" style="background:linear-gradient(180deg, #FFFCF8, #FEF6EC)" href="#" data-discover="true"><span class="studio-card-art" aria-hidden="true"><img class="studio-card-art-img" src="../../src/assets/illustrations/studio-imagery@1x.webp" srcSet="../../src/assets/illustrations/studio-imagery@1x.webp 1x, ../../src/assets/illustrations/studio-imagery@2x.webp 2x" width="104" height="88" alt="" loading="lazy" decoding="async" style="--art-h:100%;--art-r:-6px"/></span><span class="studio-card-title serif">成像</span><span class="studio-card-sub"><span>在脑中​构建画面</span><span>让信息​更深刻</span></span><svg class="studio-card-chev" width="7" height="12" viewBox="0 0 7 12" aria-hidden="true"><path d="M1 1l5 5-5 5" fill="none" stroke="#5A3A2C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg><style>
+        .studio-card {
+          position: relative;
+          overflow: hidden;
+          display: flex;
+          flex-direction: column;
+          height: 100px;
+          padding: 11px 0 0 14px;
+          min-width: 0;
+        }
+        .studio-card--methods { height: 100px; }
+        .studio-card-art {
+          position: absolute;
+          right: -4px;
+          bottom: 0;
+          object-fit: contain;
+        }
+        .studio-card-title {
+          position: relative;
+          font-size: var(--font-studio-title);
+          line-height: 1.2;
+          white-space: nowrap;
+        }
+        .studio-card-sub {
+          position: relative;
+          display: flex;
+          flex-direction: column;
+          margin-top: 5px;
+          font-size: var(--font-caption);
+          line-height: 1.45;
+          color: var(--color-text-secondary);
+          max-width: 78%;
+          /* cream halo keeps captions readable where they overlap the art (as in the reference) */
+          text-shadow: 0 0 3px #FFF9F2, 0 0 3px #FFF9F2, 0 0 6px #FFF9F2;
+        }
+        .studio-card-sub > span { white-space: nowrap; }
+        .studio-card-chev { position: absolute; left: 14px; bottom: 10px; }
+        /* home (v3, 项目总管): illustration ≈50% of card width, full card height, anchored right/bottom,
+           left edge fades into the card. Text column = left half; it may run onto the faded edge only. */
+        .studio-card--home { height: auto; min-height: 104px; padding: 11px 0 30px 12px; }
+        .studio-card--home .studio-card-title { font-size: var(--font-card-title); }
+        .studio-card--home .studio-card-sub { text-shadow: none; font-size: 11px; line-height: 16px; letter-spacing: -0.3px; max-width: none; }
+        .studio-card--home .studio-card-sub > span { white-space: nowrap; }
+        .studio-card--home .studio-card-chev { left: 12px; }
+        .studio-card--home .studio-card-art {
+          top: 0; right: 0; bottom: 0;
+          width: 50%; max-width: 100px; height: 100%;
+          overflow: hidden;
+          -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 34%);
+          mask-image: linear-gradient(90deg, transparent 0, #000 34%);
+        }
+        .studio-card-art-img {
+          position: absolute;
+          bottom: 0;
+          right: var(--art-r, 0);
+          height: var(--art-h, 100%);
+          max-height: 112px; /* wide screens: never stretch past the reference size */
+          width: auto;
+          max-width: none;
+        }
+        @media (max-width: 359px) {
+          /* 320 (UI): whole illustration visible — contain, right/bottom, no bleed; fade only over the
+             transparent watercolor edge (left 15%). The art gets smaller rather than cropped. */
+          .studio-card--home .studio-card-art {
+            width: 42%;
+            -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 15%);
+            mask-image: linear-gradient(90deg, transparent 0, #000 15%);
+          }
+          .studio-card--home .studio-card-art-img {
+            inset: 0; right: 0; width: 100%; height: 100%; max-height: none;
+            object-fit: contain; object-position: right bottom;
+          }
+          /* 7 characters per line max → wraps only at the ZWSP phrase breaks, ≤3 lines */
+          .studio-card--home .studio-card-sub { max-width: 76px; }
+          .studio-card--home .studio-card-sub > span { white-space: normal; word-break: keep-all; }
+        }
+        @media (max-width: 359px) {
+          .studio-card--methods .studio-card-art { width: 80px; height: 66px; }
+          .studio-card--methods .studio-card-sub { font-size: 11px; }
+        }
+      </style></a><a class="card studio-card studio-card--home press" style="background:linear-gradient(180deg, #FFFCF8, #FBF2F6)" href="#" data-discover="true"><span class="studio-card-art" aria-hidden="true"><img class="studio-card-art-img" src="../../src/assets/illustrations/studio-encoding@1x.webp" srcSet="../../src/assets/illustrations/studio-encoding@1x.webp 1x, ../../src/assets/illustrations/studio-encoding@2x.webp 2x" width="104" height="88" alt="" loading="lazy" decoding="async" style="--art-h:88%;--art-r:-23px"/></span><span class="studio-card-title serif">编码</span><span class="studio-card-sub"><span>把数字、​文字</span><span>变成​有意义的代码</span></span><svg class="studio-card-chev" width="7" height="12" viewBox="0 0 7 12" aria-hidden="true"><path d="M1 1l5 5-5 5" fill="none" stroke="#5A3A2C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg><style>
+        .studio-card {
+          position: relative;
+          overflow: hidden;
+          display: flex;
+          flex-direction: column;
+          height: 100px;
+          padding: 11px 0 0 14px;
+          min-width: 0;
+        }
+        .studio-card--methods { height: 100px; }
+        .studio-card-art {
+          position: absolute;
+          right: -4px;
+          bottom: 0;
+          object-fit: contain;
+        }
+        .studio-card-title {
+          position: relative;
+          font-size: var(--font-studio-title);
+          line-height: 1.2;
+          white-space: nowrap;
+        }
+        .studio-card-sub {
+          position: relative;
+          display: flex;
+          flex-direction: column;
+          margin-top: 5px;
+          font-size: var(--font-caption);
+          line-height: 1.45;
+          color: var(--color-text-secondary);
+          max-width: 78%;
+          /* cream halo keeps captions readable where they overlap the art (as in the reference) */
+          text-shadow: 0 0 3px #FFF9F2, 0 0 3px #FFF9F2, 0 0 6px #FFF9F2;
+        }
+        .studio-card-sub > span { white-space: nowrap; }
+        .studio-card-chev { position: absolute; left: 14px; bottom: 10px; }
+        /* home (v3, 项目总管): illustration ≈50% of card width, full card height, anchored right/bottom,
+           left edge fades into the card. Text column = left half; it may run onto the faded edge only. */
+        .studio-card--home { height: auto; min-height: 104px; padding: 11px 0 30px 12px; }
+        .studio-card--home .studio-card-title { font-size: var(--font-card-title); }
+        .studio-card--home .studio-card-sub { text-shadow: none; font-size: 11px; line-height: 16px; letter-spacing: -0.3px; max-width: none; }
+        .studio-card--home .studio-card-sub > span { white-space: nowrap; }
+        .studio-card--home .studio-card-chev { left: 12px; }
+        .studio-card--home .studio-card-art {
+          top: 0; right: 0; bottom: 0;
+          width: 50%; max-width: 100px; height: 100%;
+          overflow: hidden;
+          -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 34%);
+          mask-image: linear-gradient(90deg, transparent 0, #000 34%);
+        }
+        .studio-card-art-img {
+          position: absolute;
+          bottom: 0;
+          right: var(--art-r, 0);
+          height: var(--art-h, 100%);
+          max-height: 112px; /* wide screens: never stretch past the reference size */
+          width: auto;
+          max-width: none;
+        }
+        @media (max-width: 359px) {
+          /* 320 (UI): whole illustration visible — contain, right/bottom, no bleed; fade only over the
+             transparent watercolor edge (left 15%). The art gets smaller rather than cropped. */
+          .studio-card--home .studio-card-art {
+            width: 42%;
+            -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 15%);
+            mask-image: linear-gradient(90deg, transparent 0, #000 15%);
+          }
+          .studio-card--home .studio-card-art-img {
+            inset: 0; right: 0; width: 100%; height: 100%; max-height: none;
+            object-fit: contain; object-position: right bottom;
+          }
+          /* 7 characters per line max → wraps only at the ZWSP phrase breaks, ≤3 lines */
+          .studio-card--home .studio-card-sub { max-width: 76px; }
+          .studio-card--home .studio-card-sub > span { white-space: normal; word-break: keep-all; }
+        }
+        @media (max-width: 359px) {
+          .studio-card--methods .studio-card-art { width: 80px; height: 66px; }
+          .studio-card--methods .studio-card-sub { font-size: 11px; }
+        }
+      </style></a><a class="card studio-card studio-card--home press" style="background:linear-gradient(180deg, #FFFCF8, #FEF6EA)" href="#" data-discover="true"><span class="studio-card-art" aria-hidden="true"><img class="studio-card-art-img" src="../../src/assets/illustrations/studio-association@1x.webp" srcSet="../../src/assets/illustrations/studio-association@1x.webp 1x, ../../src/assets/illustrations/studio-association@2x.webp 2x" width="104" height="88" alt="" loading="lazy" decoding="async" style="--art-h:90%;--art-r:-19px"/></span><span class="studio-card-title serif">联想</span><span class="studio-card-sub"><span>把新信息​与熟悉的</span><span>事物​联系起来</span></span><svg class="studio-card-chev" width="7" height="12" viewBox="0 0 7 12" aria-hidden="true"><path d="M1 1l5 5-5 5" fill="none" stroke="#5A3A2C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg><style>
+        .studio-card {
+          position: relative;
+          overflow: hidden;
+          display: flex;
+          flex-direction: column;
+          height: 100px;
+          padding: 11px 0 0 14px;
+          min-width: 0;
+        }
+        .studio-card--methods { height: 100px; }
+        .studio-card-art {
+          position: absolute;
+          right: -4px;
+          bottom: 0;
+          object-fit: contain;
+        }
+        .studio-card-title {
+          position: relative;
+          font-size: var(--font-studio-title);
+          line-height: 1.2;
+          white-space: nowrap;
+        }
+        .studio-card-sub {
+          position: relative;
+          display: flex;
+          flex-direction: column;
+          margin-top: 5px;
+          font-size: var(--font-caption);
+          line-height: 1.45;
+          color: var(--color-text-secondary);
+          max-width: 78%;
+          /* cream halo keeps captions readable where they overlap the art (as in the reference) */
+          text-shadow: 0 0 3px #FFF9F2, 0 0 3px #FFF9F2, 0 0 6px #FFF9F2;
+        }
+        .studio-card-sub > span { white-space: nowrap; }
+        .studio-card-chev { position: absolute; left: 14px; bottom: 10px; }
+        /* home (v3, 项目总管): illustration ≈50% of card width, full card height, anchored right/bottom,
+           left edge fades into the card. Text column = left half; it may run onto the faded edge only. */
+        .studio-card--home { height: auto; min-height: 104px; padding: 11px 0 30px 12px; }
+        .studio-card--home .studio-card-title { font-size: var(--font-card-title); }
+        .studio-card--home .studio-card-sub { text-shadow: none; font-size: 11px; line-height: 16px; letter-spacing: -0.3px; max-width: none; }
+        .studio-card--home .studio-card-sub > span { white-space: nowrap; }
+        .studio-card--home .studio-card-chev { left: 12px; }
+        .studio-card--home .studio-card-art {
+          top: 0; right: 0; bottom: 0;
+          width: 50%; max-width: 100px; height: 100%;
+          overflow: hidden;
+          -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 34%);
+          mask-image: linear-gradient(90deg, transparent 0, #000 34%);
+        }
+        .studio-card-art-img {
+          position: absolute;
+          bottom: 0;
+          right: var(--art-r, 0);
+          height: var(--art-h, 100%);
+          max-height: 112px; /* wide screens: never stretch past the reference size */
+          width: auto;
+          max-width: none;
+        }
+        @media (max-width: 359px) {
+          /* 320 (UI): whole illustration visible — contain, right/bottom, no bleed; fade only over the
+             transparent watercolor edge (left 15%). The art gets smaller rather than cropped. */
+          .studio-card--home .studio-card-art {
+            width: 42%;
+            -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 15%);
+            mask-image: linear-gradient(90deg, transparent 0, #000 15%);
+          }
+          .studio-card--home .studio-card-art-img {
+            inset: 0; right: 0; width: 100%; height: 100%; max-height: none;
+            object-fit: contain; object-position: right bottom;
+          }
+          /* 7 characters per line max → wraps only at the ZWSP phrase breaks, ≤3 lines */
+          .studio-card--home .studio-card-sub { max-width: 76px; }
+          .studio-card--home .studio-card-sub > span { white-space: normal; word-break: keep-all; }
+        }
+        @media (max-width: 359px) {
+          .studio-card--methods .studio-card-art { width: 80px; height: 66px; }
+          .studio-card--methods .studio-card-sub { font-size: 11px; }
+        }
+      </style></a><a class="card studio-card studio-card--home press" style="background:linear-gradient(180deg, #FFFCF8, #FCF6EC)" href="#" data-discover="true"><span class="studio-card-art" aria-hidden="true"><img class="studio-card-art-img" src="../../src/assets/illustrations/studio-palace@1x.webp" srcSet="../../src/assets/illustrations/studio-palace@1x.webp 1x, ../../src/assets/illustrations/studio-palace@2x.webp 2x" width="104" height="88" alt="" loading="lazy" decoding="async" style="--art-h:100%;--art-r:-4px"/></span><span class="studio-card-title serif">宫殿</span><span class="studio-card-sub"><span>在熟悉的​空间中</span><span>建立​记忆线索</span></span><svg class="studio-card-chev" width="7" height="12" viewBox="0 0 7 12" aria-hidden="true"><path d="M1 1l5 5-5 5" fill="none" stroke="#5A3A2C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg><style>
+        .studio-card {
+          position: relative;
+          overflow: hidden;
+          display: flex;
+          flex-direction: column;
+          height: 100px;
+          padding: 11px 0 0 14px;
+          min-width: 0;
+        }
+        .studio-card--methods { height: 100px; }
+        .studio-card-art {
+          position: absolute;
+          right: -4px;
+          bottom: 0;
+          object-fit: contain;
+        }
+        .studio-card-title {
+          position: relative;
+          font-size: var(--font-studio-title);
+          line-height: 1.2;
+          white-space: nowrap;
+        }
+        .studio-card-sub {
+          position: relative;
+          display: flex;
+          flex-direction: column;
+          margin-top: 5px;
+          font-size: var(--font-caption);
+          line-height: 1.45;
+          color: var(--color-text-secondary);
+          max-width: 78%;
+          /* cream halo keeps captions readable where they overlap the art (as in the reference) */
+          text-shadow: 0 0 3px #FFF9F2, 0 0 3px #FFF9F2, 0 0 6px #FFF9F2;
+        }
+        .studio-card-sub > span { white-space: nowrap; }
+        .studio-card-chev { position: absolute; left: 14px; bottom: 10px; }
+        /* home (v3, 项目总管): illustration ≈50% of card width, full card height, anchored right/bottom,
+           left edge fades into the card. Text column = left half; it may run onto the faded edge only. */
+        .studio-card--home { height: auto; min-height: 104px; padding: 11px 0 30px 12px; }
+        .studio-card--home .studio-card-title { font-size: var(--font-card-title); }
+        .studio-card--home .studio-card-sub { text-shadow: none; font-size: 11px; line-height: 16px; letter-spacing: -0.3px; max-width: none; }
+        .studio-card--home .studio-card-sub > span { white-space: nowrap; }
+        .studio-card--home .studio-card-chev { left: 12px; }
+        .studio-card--home .studio-card-art {
+          top: 0; right: 0; bottom: 0;
+          width: 50%; max-width: 100px; height: 100%;
+          overflow: hidden;
+          -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 34%);
+          mask-image: linear-gradient(90deg, transparent 0, #000 34%);
+        }
+        .studio-card-art-img {
+          position: absolute;
+          bottom: 0;
+          right: var(--art-r, 0);
+          height: var(--art-h, 100%);
+          max-height: 112px; /* wide screens: never stretch past the reference size */
+          width: auto;
+          max-width: none;
+        }
+        @media (max-width: 359px) {
+          /* 320 (UI): whole illustration visible — contain, right/bottom, no bleed; fade only over the
+             transparent watercolor edge (left 15%). The art gets smaller rather than cropped. */
+          .studio-card--home .studio-card-art {
+            width: 42%;
+            -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 15%);
+            mask-image: linear-gradient(90deg, transparent 0, #000 15%);
+          }
+          .studio-card--home .studio-card-art-img {
+            inset: 0; right: 0; width: 100%; height: 100%; max-height: none;
+            object-fit: contain; object-position: right bottom;
+          }
+          /* 7 characters per line max → wraps only at the ZWSP phrase breaks, ≤3 lines */
+          .studio-card--home .studio-card-sub { max-width: 76px; }
+          .studio-card--home .studio-card-sub > span { white-space: normal; word-break: keep-all; }
+        }
+        @media (max-width: 359px) {
+          .studio-card--methods .studio-card-art { width: 80px; height: 66px; }
+          .studio-card--methods .studio-card-sub { font-size: 11px; }
+        }
+      </style></a></div></section><nav class="home-bottom enter" aria-label="更多"><a class="card entry-card press" href="#" data-discover="true"><img src="../../src/assets/icons/icon-entry-practice.svg" alt="" aria-hidden="true" width="30" height="30" class="entry-icon"/><span class="entry-body"><span class="entry-title">练听力</span><span class="entry-sub">不改分</span></span><style>
+        .entry-card {
+          display: flex;
+          align-items: center;
+          gap: 5px;
+          height: 56px;
+          min-height: 44px;
+          padding: 0 5px;
+          min-width: 0;
+        }
+        .entry-icon { flex-shrink: 0; width: 26px; height: 26px; }
+        .entry-body { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+        .entry-title {
+          display: block;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          font-size: 13.5px;
+          font-weight: 700;
+          line-height: 1.2;
+          white-space: nowrap;
+        }
+        /* all three subtitles: 11px, single line, ellipsis → equal card heights */
+        .entry-sub {
+          display: block;
+          font-size: 11px;
+          line-height: 1.35;
+          color: var(--color-text-secondary);
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+        @media (max-width: 359px) {
+          .entry-card { gap: 4px; padding: 0 5px; }
+          .entry-icon { width: 24px; height: 24px; }
+          .entry-title { font-size: 13px; }
+        }
+      </style></a><a class="card entry-card press" href="#" data-discover="true"><img src="../../src/assets/icons/icon-entry-report.svg" alt="" aria-hidden="true" width="30" height="30" class="entry-icon"/><span class="entry-body"><span class="entry-title">能力报告</span><span class="entry-sub">看看你的进步</span></span><style>
+        .entry-card {
+          display: flex;
+          align-items: center;
+          gap: 5px;
+          height: 56px;
+          min-height: 44px;
+          padding: 0 5px;
+          min-width: 0;
+        }
+        .entry-icon { flex-shrink: 0; width: 26px; height: 26px; }
+        .entry-body { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+        .entry-title {
+          display: block;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          font-size: 13.5px;
+          font-weight: 700;
+          line-height: 1.2;
+          white-space: nowrap;
+        }
+        /* all three subtitles: 11px, single line, ellipsis → equal card heights */
+        .entry-sub {
+          display: block;
+          font-size: 11px;
+          line-height: 1.35;
+          color: var(--color-text-secondary);
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+        @media (max-width: 359px) {
+          .entry-card { gap: 4px; padding: 0 5px; }
+          .entry-icon { width: 24px; height: 24px; }
+          .entry-title { font-size: 13px; }
+        }
+      </style></a><a class="card entry-card press" href="#" data-discover="true"><img src="../../src/assets/icons/icon-entry-settings.svg" alt="" aria-hidden="true" width="30" height="30" class="entry-icon"/><span class="entry-body"><span class="entry-title">设置</span><span class="entry-sub">个性化你的训练体验</span></span><style>
+        .entry-card {
+          display: flex;
+          align-items: center;
+          gap: 5px;
+          height: 56px;
+          min-height: 44px;
+          padding: 0 5px;
+          min-width: 0;
+        }
+        .entry-icon { flex-shrink: 0; width: 26px; height: 26px; }
+        .entry-body { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+        .entry-title {
+          display: block;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          font-size: 13.5px;
+          font-weight: 700;
+          line-height: 1.2;
+          white-space: nowrap;
+        }
+        /* all three subtitles: 11px, single line, ellipsis → equal card heights */
+        .entry-sub {
+          display: block;
+          font-size: 11px;
+          line-height: 1.35;
+          color: var(--color-text-secondary);
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+        @media (max-width: 359px) {
+          .entry-card { gap: 4px; padding: 0 5px; }
+          .entry-icon { width: 24px; height: 24px; }
+          .entry-title { font-size: 13px; }
+        }
+      </style></a></nav><style>
+        .home { gap: var(--gap-card); padding-top: 12px; }
+        .home-hdr { padding: 0 0 0 calc(var(--text-x) - var(--page-x)); }
+        .home-hdr-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+        .home-sub { margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        @media (max-width: 359px) { .home-sub { font-size: 12px; } }
+        .home-hero {
+          position: relative;
+          display: block;
+          height: 186px;
+          border-radius: var(--radius-lg);
+          overflow: hidden;
+          box-shadow: var(--shadow-hero);
+          border: 1px solid rgba(255, 255, 255, 0.9);
+          background: #FEE6C2;
+        }
+        .home-hero-bg {
+          position: absolute;
+          inset: 0;
+          width: 100%;
+          height: 100%;
+          object-fit: cover;
+          object-position: center;
+        }
+        /* text column: left 190px only, never over the elephant's head/face/headphones */
+        .home-hero-in {
+          position: relative;
+          display: flex;
+          flex-direction: column;
+          align-items: flex-start;
+          max-width: 190px;
+          padding: 16px 0 0 16px;
+          box-sizing: content-box;
+        }
+        .home-hero-t { font-size: var(--font-hero); line-height: 1.2; }
+        .home-hero-s { margin-top: 6px; font-size: var(--font-aux); line-height: 1.45; white-space: nowrap; }
+        .home-progress { display: flex; align-items: center; gap: 6px; margin-top: 8px; height: 22px; max-width: 190px; }
+        .home-progress-n { font-size: 14px; font-weight: 700; color: var(--color-primary-text); min-width: 28px; white-space: nowrap; }
+        .home-progress-n b { font-size: 20px; font-weight: 800; }
+        .home-progress-track {
+          position: relative;
+          width: 68px;
+          flex-shrink: 0;
+          height: 8px;
+          border-radius: var(--radius-pill);
+          background: var(--color-track);
+          overflow: hidden;
+        }
+        .home-progress-fill {
+          position: absolute;
+          inset: 0 auto 0 0;
+          border-radius: inherit;
+          background: linear-gradient(90deg, #F7A13C, #E8691F);
+        }
+        .home-progress-done {
+          font-size: var(--font-caption);
+          font-weight: 700;
+          color: var(--color-success);
+          background: var(--color-success-soft);
+          border-radius: var(--radius-pill);
+          padding: 1px 7px;
+          white-space: nowrap;
+        }
+        .home-hero-btn { margin-top: 10px; }
+        @media (max-width: 359px) {
+          /* follow-up to #3: shift the art right so 「…数字」 keeps ≥12px from the trunk (measured in layout-check; 55% also keeps the 3/3 tag and button ≥12px clear) */
+          .home-hero-bg { object-position: 55% center; }
+          .home-hero-s { font-size: 12px; }
+          .home-progress-track { width: 56px; }
+        }
+        .home-test {
+          position: relative;
+          overflow: hidden;
+          display: flex;
+          align-items: center;
+          height: 68px;
+          padding: 0 14px 0 10px;
+        }
+        .home-test-land { position: absolute; right: 0; bottom: 0; }
+        .home-test-icon {
+          position: relative;
+          width: 62px;
+          height: 52px;
+          flex-shrink: 0;
+          border-radius: var(--radius-sm);
+          background: linear-gradient(180deg, #FFEBD3, #FDDDB7);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        }
+        .home-test-body { position: relative; display: flex; flex-direction: column; margin-left: 14px; }
+        .home-test-t { font-size: var(--font-card-title); line-height: 1.2; }
+        .home-test-s { font-size: var(--font-aux); color: var(--color-text-secondary); margin-top: 2px; }
+        .home-test-chev { position: relative; margin-left: auto; display: flex; padding: 16px 0 16px 16px; }
+        .home-sec { display: flex; flex-direction: column; gap: 10px; margin-top: 6px; }
+        .home-sec-hd {
+          display: flex;
+          justify-content: space-between;
+          align-items: baseline;
+          padding: 0 calc(var(--text-x) - var(--page-x));
+        }
+        .home-sec-hd h2 { font-size: var(--font-section); line-height: 1.3; }
+        .home-sec-more {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          min-height: 32px;
+          font-size: var(--font-caption);
+          color: var(--color-text-secondary);
+        }
+        .home-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap-grid); }
+        .home-bottom { display: flex; gap: 6px; }
+        .home-bottom > * { flex: 1 1 auto; }
+        .cap-short { display: none; }
+        @media (max-width: 359px) {
+          .cap-full { display: none; }
+          .cap-short { display: inline; }
+          .home-bottom > * { flex: 1 1 0; }
+        }
+      </style></div>
+<script>document.title='H='+Math.ceil(document.querySelector('.app-shell').getBoundingClientRect().bottom);</script></body></html>
