@@ -24,7 +24,7 @@ function installStorage(initial: Record<string, string> = {}) {
 
 const { PAPERS } = await import('../data/papers');
 const W = await import('../lib/wrongBook');
-const { WrongBook, feedbackCopy } = await import('./WrongBook');
+const { WrongBook, feedbackCopy, replayCardPlayedOnce } = await import('./WrongBook');
 const { Home } = await import('./Home');
 const { ScoreReport } = await import('./ScoreReport');
 const { WrongBookEntry } = await import('../components/v2/WrongBookEntry');
@@ -58,11 +58,12 @@ describe('错题本 page', () => {
     assert.match(html, new RegExp(`${paper.title} · 练听力`));
   });
 
-  it('after a counted correct today the card shows 答对 1/2 and 明天再来一次', () => {
+  it('after a counted correct today the list card still shows only 答对 1/2 (no extra hint)', () => {
     wrong(0);
     W.recordQuestionResult(paper, paper.questions[0], true, 'review');
     const html = render(createElement(WrongBook), '/wrongbook');
-    assert.match(html, /答对 1\/2 · 明天再来一次/);
+    assert.match(html, /答对 1\/2/);
+    assert.doesNotMatch(html, /明天再来一次/);
   });
 
   it('single replay: PlayCard with 再听一遍 support, submit disabled until an option is picked, nothing revealed', () => {
@@ -131,11 +132,20 @@ describe('entries', () => {
 
 describe('replay feedback copy', () => {
   it('covers every outcome', () => {
-    assert.deepEqual(feedbackCopy('counted', true, 'x'), { title: '答对了！', sub: '再答对 1 次就移出错题本，明天再来一次' });
-    assert.deepEqual(feedbackCopy('mastered', true, 'x'), { title: '又答对了！', sub: '这道题掌握了' });
-    assert.match(feedbackCopy('duplicate-today', true, 'x').sub, /今天已经记过 1 次/);
+    assert.deepEqual(feedbackCopy('counted', true, 'x'), { title: '答对了！', sub: '已答对 1 次，明天再来一次' });
+    assert.deepEqual(feedbackCopy('mastered', true, 'x'), { title: '连续答对 2 次！', sub: '这道题掌握了' });
+    assert.deepEqual(feedbackCopy('duplicate-today', true, 'x'), { title: '答对了！', sub: '已答对 1 次，明天再来一次' });
     const bad = feedbackCopy('reset', false, '下午两点');
     assert.equal(bad.title, '答错了，正确答案是「下午两点」');
-    assert.match(bad.sub, /还在错题本里/);
+    assert.equal(bad.sub, '需连续答对 2 次，明天从 0/2 再来');
+  });
+});
+
+describe('replay play card after submit', () => {
+  it('stays in the played state once an answer has been submitted, even if audio never started', () => {
+    assert.equal(replayCardPlayedOnce(false, true), true);
+    assert.equal(replayCardPlayedOnce(true, true), true);
+    assert.equal(replayCardPlayedOnce(true, false), true);
+    assert.equal(replayCardPlayedOnce(false, false), false);
   });
 });

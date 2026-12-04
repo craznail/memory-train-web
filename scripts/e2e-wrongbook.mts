@@ -56,6 +56,19 @@ const passInterference = async (sel: string) => {
     await page.waitForSelector(sel);
   }
 };
+
+const assertPlayedReplay = async (label: string) => {
+  const card = page.locator('[data-testid="play-card"]');
+  assert.equal(await card.getAttribute('data-state'), 'played', `${label}: play card should stay played`);
+  assert.match(await card.innerText(), /再听一遍/);
+  assert.doesNotMatch(await card.innerText(), /请集中注意力/);
+};
+const playOnce = async () => {
+  const replay = page.getByRole('button', { name: '再听一遍' });
+  if (await replay.count()) { /* already played */ return; }
+  await page.getByRole('button', { name: '播放听力材料' }).click();
+  await replay.waitFor();
+};
 const wrongChoice = (qs: { answer: string; choices?: string[] }) => qs.choices!.find((c) => c !== qs.answer)!;
 
 // ---------- Day 1 ----------
@@ -135,8 +148,9 @@ await page.getByRole('button', { name: '提交答案' }).click();
 await page.waitForSelector('[data-testid="wrongbook-feedback"]');
 assert.equal(await page.getAttribute('[data-testid="wrongbook-feedback"]', 'data-event'), 'counted');
 assert.match(await body(), /答对 1\/2/);
-assert.match(await body(), /明天再来一次/);
+assert.match(await body(), /已答对 1 次，明天再来一次/);
 assert.doesNotMatch(await page.locator('.wb-info').innerText(), /明天再来一次/, 'hint lives in the feedback bar, not the narrow info card');
+await assertPlayedReplay('03');
 await shot('03-feedback-correct-1');
 assert.equal((await store()).find((i) => i.questionId === target.id)!.streak, 1);
 
@@ -147,25 +161,33 @@ await page.getByRole('button', { name: '提交答案' }).click();
 await page.waitForSelector('[data-testid="wrongbook-feedback"]');
 assert.equal(await page.getAttribute('[data-testid="wrongbook-feedback"]', 'data-event'), 'duplicate-today');
 assert.equal((await store()).find((i) => i.questionId === target.id)!.streak, 1);
+await assertPlayedReplay('same-day resubmit without pressing play');
 log.push('PASS same-day second correct counts once');
 
 // wrong answer on another item → reset/stay
 const other = pp.questions[1];
 await go(`/wrongbook?q=${other.id}`);
+await playOnce();
 await page.getByRole('radio', { name: new RegExp(wrongChoice(other)) }).click();
 await page.getByRole('button', { name: '提交答案' }).click();
 await page.waitForSelector('[data-testid="wrongbook-feedback"]');
 assert.equal(await page.getAttribute('[data-testid="wrongbook-feedback"]', 'data-event'), 'reset');
+assert.match(await body(), /需连续答对 2 次，明天从 0\/2 再来/);
+assert.match(await page.locator('.wb-info').innerText(), /答对 0\/2/);
+await assertPlayedReplay('05');
 await shot('05-feedback-wrong');
 
 // ---------- Day 2: second correct removes ----------
 await at('2026-12-05T09:00:00+08:00');
 await go(`/wrongbook?q=${target.id}`);
+await playOnce();
 await page.getByRole('radio', { name: new RegExp(target.answer) }).click();
 await page.getByRole('button', { name: '提交答案' }).click();
 await page.waitForSelector('[data-testid="wrongbook-feedback"]');
 assert.equal(await page.getAttribute('[data-testid="wrongbook-feedback"]', 'data-event'), 'mastered');
+assert.match(await body(), /连续答对 2 次！/);
 assert.match(await body(), /已移出错题本，还剩 2 题/);
+await assertPlayedReplay('04');
 await shot('04-feedback-removed');
 assert.equal((await store()).some((i) => i.questionId === target.id), false);
 log.push('PASS next-day second correct removes the question (toast shows remaining)');

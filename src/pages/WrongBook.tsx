@@ -18,7 +18,6 @@ import {
   MASTER_STREAK,
   WRONG_BOOK_CATEGORIES,
   countByCategory,
-  countedToday,
   groupByCategory,
   loadResolvedWrongBook,
   recordQuestionResult,
@@ -40,13 +39,13 @@ function BackLink({ to, children }: { to: string; children: string }) {
   );
 }
 
-function Progress({ n, hint = false }: { n: number; hint?: boolean }) {
+function Progress({ n }: { n: number }) {
   return (
-    <span className="wb-prog" aria-label={`答对 ${n}/${MASTER_STREAK}${hint ? '，明天再来一次' : ''}`}>
+    <span className="wb-prog" aria-label={`答对 ${n}/${MASTER_STREAK}`}>
       <span aria-hidden="true">
         {Array.from({ length: MASTER_STREAK }, (_, i) => <i key={i} className={n > i ? 'on' : ''} />)}
       </span>
-      <em>答对 {n}/{MASTER_STREAK}{hint ? ' · 明天再来一次' : ''}</em>
+      <em>答对 {n}/{MASTER_STREAK}</em>
     </span>
   );
 }
@@ -79,7 +78,7 @@ function WrongBookList() {
           <div className="card report-empty wb-empty enter" data-testid="wrongbook-empty">
             <img src={empty1x} srcSet={`${empty1x} 1x, ${empty2x} 2x`} width={180} height={150} alt="" aria-hidden="true" />
             <div className="serif report-empty-t">还没有错题，继续保持</div>
-            <p className="muted report-empty-s">练听力和测听力里答错的题，会自动收进这里。在不同的两天里连续答对 2 次就移出。</p>
+            <p className="muted report-empty-s">练听力和测听力里答错的题会自动收进来。<br />在不同的两天连续答对 2 次就移出。</p>
             <Link to="/practice" className="btn-gradient press">去练听力</Link>
           </div>
           <Link to="/" className="btn-secondary">返回首页</Link>
@@ -128,7 +127,7 @@ function WrongBookList() {
                   <span className="wb-item-body">
                     <span className="wb-meta">{e.paper.title} · {SOURCE_LABEL[e.item.source]}</span>
                     <span className="wb-stem">{e.question.prompt}</span>
-                    <Progress n={e.item.streak} hint={e.item.streak > 0 && countedToday(e.item)} />
+                    <Progress n={e.item.streak} />
                   </span>
                   <span className="wb-chev" aria-hidden="true"><Chevron /></span>
                 </Link>
@@ -264,7 +263,7 @@ function ReplayQuestion({
 
       <PlayCard
         phase={player.playing ? 'playing' : 'answering'}
-        playedOnce={player.playedOnce}
+        playedOnce={replayCardPlayedOnce(player.playedOnce, !!result)}
         playStatus={player.status}
         onPlay={player.play}
         onReplay={player.play}
@@ -337,16 +336,21 @@ function ReplayQuestion({
   );
 }
 
+
+/** After submit, keep the play card in the played / 再听一遍 state (even if audio was never started). */
+export function replayCardPlayedOnce(playedOnce: boolean, submitted: boolean): boolean {
+  return playedOnce || submitted;
+}
+
 /** Replay feedback copy for one outcome (kept pure so it can be tested). */
 export function feedbackCopy(event: AnswerEvent, correct: boolean, answer: string): { title: string; sub: string } {
-  if (!correct) return { title: `答错了，正确答案是「${answer}」`, sub: '这题还在错题本里，答对次数从 0 重新数' };
+  if (!correct) return { title: `答错了，正确答案是「${answer}」`, sub: '需连续答对 2 次，明天从 0/2 再来' };
   switch (event) {
     case 'mastered':
-      return { title: '又答对了！', sub: '这道题掌握了' };
+      return { title: '连续答对 2 次！', sub: '这道题掌握了' };
     case 'counted':
-      return { title: '答对了！', sub: `再答对 ${MASTER_STREAK - 1} 次就移出错题本，明天再来一次` };
     case 'duplicate-today':
-      return { title: '答对了！', sub: '今天已经记过 1 次，明天再答对就移出错题本' };
+      return { title: '答对了！', sub: '已答对 1 次，明天再来一次' };
     default:
       return { title: '答对了！', sub: '' };
   }
