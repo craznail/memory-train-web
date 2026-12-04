@@ -59,3 +59,19 @@ describe('练听力 options and locked switch', () => {
     assert.match(html, /option-btn selected[\s\S]*class="letter"[^>]*>C</);
   });
 });
+
+describe('练听力选卷条', () => {
+  it('each level shows 第 1–6 套 chips, defaulting to the first paper', async () => {
+    const { PracticeSession } = await import('./PracticeSession');
+    for (const [level, title] of [['easy', '借书'], ['medium', '周末安排'], ['hard', '运动会']] as const) {
+      const html = renderToStaticMarkup(
+        createElement(MemoryRouter, { initialEntries: [`/practice?level=${level}`] }, createElement(PracticeSession)),
+      );
+      assert.match(html, /data-testid="paper-chips"/);
+      const chipBlock = html.slice(html.indexOf('data-testid="paper-chips"'));
+      assert.equal((chipBlock.match(/class="paper-chip/g) || []).length, 6, level);
+      assert.match(html, new RegExp(`第 1 套 · ${title}`));
+      assert.match(html, /aria-checked="true"[^>]*>第 1 套/);
+    }
+  });
+});

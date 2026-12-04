@@ -9,7 +9,7 @@ import { QuestionCard } from '../components/QuestionCard';
 import { SessionStatusBar } from '../components/SessionStatusBar';
 import { CoachBar } from '../components/CoachBar';
 import { CoachReviewCard } from '../components/CoachReviewCard';
-import { pickPaper, LEVEL_LABEL } from '../data/papers';
+import { pickPaper, LEVEL_LABEL, papersByLevel } from '../data/papers';
 import type { PaperLevel } from '../types';
 import { useListenSession } from '../hooks/useListenSession';
 import { gradeAnswers, summarizePractice, isAnswerCorrect } from '../lib/scoring';
@@ -37,6 +37,7 @@ export function PracticeSession() {
       level={level}
       paperId={paperId}
       onLevel={(l) => setParams({ level: l }, { replace: true })}
+      onPaper={(id) => setParams({ level, paper: id }, { replace: true })}
     />
   );
 }
@@ -45,13 +46,22 @@ function PracticeRun({
   level,
   paperId,
   onLevel,
+  onPaper,
 }: {
   level: PaperLevel;
   paperId?: string;
   onLevel: (l: PaperLevel) => void;
+  onPaper: (id: string) => void;
 }) {
   const navigate = useNavigate();
-  const paper = useMemo(() => pickPaper(paperId, level), [paperId, level]);
+  const papers = useMemo(() => papersByLevel(level), [level]);
+  const paper = useMemo(() => {
+    if (paperId) {
+      const found = papers.find((p) => p.id === paperId);
+      if (found) return found;
+    }
+    return papers[0] ?? pickPaper(undefined, level);
+  }, [papers, paperId, level]);
   const session = useListenSession({ paper, mode: 'practice', enableInterference: true });
   const [feedbackMode, setFeedbackMode] = useState(false);
 
@@ -98,6 +108,21 @@ function PracticeRun({
       <div className="card" style={{ padding: '12px 16px' }}>
         <div className="muted">练习材料（不计分） · {LEVEL_LABEL[paper.level]}</div>
         <div style={{ fontWeight: 700 }}>{paper.title}</div>
+        <div className="paper-chips" role="radiogroup" aria-label="选择试卷" data-testid="paper-chips">
+          {papers.map((p, i) => (
+            <button
+              key={p.id}
+              type="button"
+              role="radio"
+              aria-checked={p.id === paper.id}
+              className={p.id === paper.id ? 'paper-chip is-active' : 'paper-chip'}
+              disabled={locked}
+              onClick={() => onPaper(p.id)}
+            >
+              第 {i + 1} 套
+            </button>
+          ))}
+        </div>
       </div>
 
       <div

@@ -1,16 +1,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PAPERS, TEST_PAPERS, pickPaper, pickPaperByIndex } from './papers';
+import { PAPERS, TEST_PAPERS, pickPaper, pickPaperByIndex, papersByLevel } from './papers';
 import { METHODS } from './methods';
 
 const CATS = ['人物', '时间', '地点', '任务', '数字'];
 const METHOD_IDS = new Set(METHODS.map((m) => m.id));
 
-test('bank has 12 papers: 3 easy, 6 medium, 3 hard', () => {
-  assert.equal(PAPERS.length, 12);
+test('bank has 18 papers: 6 easy, 6 medium, 6 hard', () => {
+  assert.equal(PAPERS.length, 18);
   const count = (l: string) => PAPERS.filter((p) => p.level === l).length;
-  assert.deepEqual([count('easy'), count('medium'), count('hard')], [3, 6, 3]);
+  assert.deepEqual([count('easy'), count('medium'), count('hard')], [6, 6, 6]);
   assert.equal(new Set(PAPERS.map((p) => p.id)).size, PAPERS.length);
+  assert.equal(new Set(PAPERS.flatMap((p) => p.questions.map((q) => q.id))).size, 18 * 5);
 });
 
 for (const p of PAPERS) {
@@ -45,4 +46,33 @@ test('practice can pick by level', () => {
 test('paper titles use 第 N 套 and medium numbering matches the /test chips', () => {
   for (const p of PAPERS) assert.match(p.title, /^第 \d 套 · /, p.id);
   TEST_PAPERS.forEach((p, i) => assert.ok(p.title.startsWith(`第 ${i + 1} 套 · `), p.id));
+});
+
+test('each level is numbered 第 1–6 套 in papersByLevel order', () => {
+  for (const level of ['easy', 'medium', 'hard'] as const) {
+    const list = papersByLevel(level);
+    assert.equal(list.length, 6, level);
+    list.forEach((p, i) => assert.ok(p.title.startsWith(`第 ${i + 1} 套 · `), `${p.id} ${p.title}`));
+  }
+});
+
+/** Difficulty bands (see PR calibration table): easy/medium stay short; hard is ~2× longer and denser. */
+test('new papers fit the difficulty bands of their level', () => {
+  const chars = (p: (typeof PAPERS)[number]) => p.passage.replace(/\s/g, '').length;
+  const easy = papersByLevel('easy').map(chars);
+  const medium = papersByLevel('medium').map(chars);
+  const hard = papersByLevel('hard').map(chars);
+  const avg = (a: number[]) => a.reduce((s, n) => s + n, 0) / a.length;
+  for (const n of easy) assert.ok(n >= 50 && n <= 80, `easy length ${n}`);
+  for (const n of medium) assert.ok(n >= 50 && n <= 85, `medium length ${n}`);
+  for (const n of hard) assert.ok(n >= 140 && n <= 180, `hard length ${n}`);
+  assert.ok(avg(hard) > avg(easy) * 2, `hard ${avg(hard)} should be > 2× easy ${avg(easy)}`);
+  assert.ok(avg(hard) > avg(medium) * 2, `hard ${avg(hard)} should be > 2× medium ${avg(medium)}`);
+  for (const p of papersByLevel('easy')) {
+    const nums = (p.interference!.prompt.match(/\d+/g) || []).map(Number);
+    assert.ok(nums.every((n) => n <= 9), `${p.id} easy interference should be single-digit`);
+  }
+  for (const p of ['paper-e4', 'paper-e5', 'paper-e6', 'paper-h4', 'paper-h5', 'paper-h6']) {
+    assert.ok(PAPERS.some((x) => x.id === p));
+  }
 });
