@@ -41,8 +41,10 @@ describe('练听力 v2 play card', () => {
       createElement(MemoryRouter, { initialEntries: ['/practice?level=easy'] }, createElement(PracticeSession)),
     );
     const sw = html.indexOf('data-testid="level-switch"');
+    const chips = html.indexOf('data-testid="paper-chips"');
     const pc = html.indexOf('data-testid="play-card"');
-    assert.ok(sw > 0 && pc > sw, 'switch before play card');
+    assert.ok(sw > 0 && chips > sw && pc > chips, '难度 → 选卷 → 播放卡');
+    assert.match(html, /session-step skipped[\s\S]*抗干扰/);
     assert.doesNotMatch(html, /is-locked/);
     assert.doesNotMatch(html, /仅播放一次/);
     assert.match(html, /aria-checked="true"[^>]*>初级/);
@@ -73,5 +75,26 @@ describe('练听力选卷条', () => {
       assert.match(html, new RegExp(`第 1 套 · ${title}`));
       assert.match(html, /aria-checked="true"[^>]*>第 1 套/);
     }
+  });
+
+  it('page order is 难度 → 选卷 → 播放卡 at every level; only easy skips 抗干扰', async () => {
+    const { PracticeSession } = await import('./PracticeSession');
+    for (const level of ['easy', 'medium', 'hard'] as const) {
+      const html = renderToStaticMarkup(
+        createElement(MemoryRouter, { initialEntries: [`/practice?level=${level}`] }, createElement(PracticeSession)),
+      );
+      const sw = html.indexOf('data-testid="level-switch"');
+      const chips = html.indexOf('data-testid="paper-chips"');
+      const pc = html.indexOf('data-testid="play-card"');
+      assert.ok(sw > 0 && chips > sw && pc > chips, level);
+    }
+    const easy = renderToStaticMarkup(
+      createElement(MemoryRouter, { initialEntries: ['/practice?level=easy'] }, createElement(PracticeSession)),
+    );
+    const medium = renderToStaticMarkup(
+      createElement(MemoryRouter, { initialEntries: ['/practice?level=medium'] }, createElement(PracticeSession)),
+    );
+    assert.match(easy, /session-step skipped[\s\S]*抗干扰/);
+    assert.doesNotMatch(medium, /session-step skipped/);
   });
 });

@@ -343,7 +343,7 @@ const states: [string, unknown, ReturnType<typeof sc>[], RegExp][] = [
   ['done', full, fullTests, /连续打卡\s*5\s*天\s*·\s*今天已打卡/],
   ['todo', { ...full, days: { ...full.days, '2026-12-04': undefined } }, fullTests.slice(1), /已连续\s*4\s*天\s*·\s*今天还没打卡/],
   ['progress', { ...full, days: { ...full.days, '2026-12-04': d({ review: ['q1'] }) } }, fullTests.slice(1), /错题本已复听\s*1\/3\s*题[\s\S]*再复听 2 题，或练完 1 套、测 1 次就接上/],
-  ['zero', { ...full, days: { ...full.days, '2026-12-04': undefined, '2026-12-03': undefined } }, fullTests.slice(1), /今天练完 1 套练听力或今日训练、[\s\S]*就开始/],
+  ['zero', { ...full, days: { ...full.days, '2026-12-04': undefined, '2026-12-03': undefined } }, fullTests.slice(1), /今天练完 1 套练听力或完成今日训练（3 轮）、[\s\S]*就开始/],
   ['zero-progress', { ...full, days: { ...full.days, '2026-12-04': d({ review: ['q1', 'q2'] }), '2026-12-03': undefined } }, fullTests.slice(1), /今天错题本已复听\s*2\/3\s*题[\s\S]*再复听 1 题/],
   ['empty', { v: 1, since: '2026-12-04', days: {} }, [], /还没有记录。[\s\S]*就开始/],
 ];

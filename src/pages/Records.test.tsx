@@ -186,7 +186,7 @@ describe('学习记录 entry card', () => {
     assert.match(h, /再复听 2 题，或练完 1 套、测 1 次就接上/);
   });
   it('broken streak and 2/3 without a streak', () => {
-    assert.match(text('zero', 0), /今天练完 1 套练听力或今日训练、/);
+    assert.match(text('zero', 0), /今天练完 1 套练听力或完成今日训练（3 轮）、/);
     assert.match(text('zero', 0), /就开始/);
     const p = text('zero-progress', 0, 2);
     assert.match(p, /今天错题本已复听 <b>2\/3<\/b> 题/);
