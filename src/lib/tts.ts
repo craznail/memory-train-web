@@ -1,6 +1,23 @@
 /** Web Speech API TTS helper — play once, Chinese voice preferred */
 
 let currentUtterance: SpeechSynthesisUtterance | null = null;
+let activeSpeakId = 0;
+let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
+
+function clearFallbackTimer(): void {
+  if (fallbackTimer) {
+    clearTimeout(fallbackTimer);
+    fallbackTimer = null;
+  }
+}
+
+export function isTtsSupported(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    'speechSynthesis' in window &&
+    typeof SpeechSynthesisUtterance !== 'undefined'
+  );
+}
 
 function pickChineseVoice(): SpeechSynthesisVoice | null {
   const voices = window.speechSynthesis.getVoices();
@@ -13,14 +30,30 @@ function pickChineseVoice(): SpeechSynthesisVoice | null {
 
 export function speak(
   text: string,
-  opts?: { onEnd?: () => void; onError?: () => void },
-): void {
-  if (!('speechSynthesis' in window)) {
+  opts?: {
+    onEnd?: () => void;
+    onError?: (reason?: string) => void;
+    /** Delay before auto-advancing when TTS is unavailable/fails so the fallback hint stays visible. */
+    unavailableDelayMs?: number;
+  },
+): boolean {
+  clearFallbackTimer();
+  const speakId = ++activeSpeakId;
+  const delayMs = opts?.unavailableDelayMs ?? 1200;
+
+  const scheduleFallbackEnd = (reason: string) => {
+    opts?.onError?.(reason);
+    fallbackTimer = setTimeout(() => {
+      if (speakId !== activeSpeakId) return;
+      fallbackTimer = null;
+      opts?.onEnd?.();
+    }, delayMs);
+  };
+
+  if (!isTtsSupported()) {
     console.warn('SpeechSynthesis not supported');
-    opts?.onError?.();
-    // Still advance flow so UI is usable without TTS
-    setTimeout(() => opts?.onEnd?.(), 600);
-    return;
+    scheduleFallbackEnd('unsupported');
+    return false;
   }
 
   window.speechSynthesis.cancel();
@@ -31,38 +64,56 @@ export function speak(
   const voice = pickChineseVoice();
   if (voice) u.voice = voice;
 
+  let settled = false;
+
   u.onend = () => {
+    if (settled || speakId !== activeSpeakId) return;
+    settled = true;
     currentUtterance = null;
     opts?.onEnd?.();
   };
-  u.onerror = () => {
+  u.onerror = (ev) => {
+    if (settled || speakId !== activeSpeakId) return;
+    settled = true;
     currentUtterance = null;
-    opts?.onError?.();
-    opts?.onEnd?.();
+    scheduleFallbackEnd(ev?.error || 'error');
   };
 
   currentUtterance = u;
 
-  // Some browsers load voices async
+  // Some browsers / Android WebViews load voices asynchronously
   const voices = window.speechSynthesis.getVoices();
   if (voices.length === 0) {
     window.speechSynthesis.onvoiceschanged = () => {
+      if (speakId !== activeSpeakId) return;
       const v = pickChineseVoice();
-      if (v && currentUtterance) currentUtterance.voice = v;
+      if (v && currentUtterance === u) currentUtterance.voice = v;
       window.speechSynthesis.onvoiceschanged = null;
     };
   }
 
-  window.speechSynthesis.speak(u);
+  try {
+    window.speechSynthesis.speak(u);
+    return true;
+  } catch (err) {
+    if (!settled && speakId === activeSpeakId) {
+      settled = true;
+      currentUtterance = null;
+      scheduleFallbackEnd(String(err));
+    }
+    return false;
+  }
 }
 
 export function stopSpeaking(): void {
-  if ('speechSynthesis' in window) {
+  activeSpeakId += 1;
+  clearFallbackTimer();
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
     window.speechSynthesis.cancel();
   }
   currentUtterance = null;
 }
 
 export function isSpeaking(): boolean {
-  return 'speechSynthesis' in window && window.speechSynthesis.speaking;
+  return typeof window !== 'undefined' && 'speechSynthesis' in window && window.speechSynthesis.speaking;
 }

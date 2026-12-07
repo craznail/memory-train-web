@@ -12,21 +12,30 @@
 
 ## 快速开始
 
+本项目统一使用 **npm** 与 `package-lock.json` 管理依赖（不再维护 `bun.lock`）：
+
 ```bash
-npm install
+npm ci        # 或首次本地开发使用 npm install
 npm run dev
 ```
 
 浏览器打开终端提示的本地地址（默认 http://localhost:5173）。
 
-生产构建：
+常用检查与生产构建：
 
 ```bash
-npm run build
-npm run preview
+npm run lint      # oxlint 规范检查（.oxlintrc.json）
+npx tsc -b        # TypeScript 类型检查
+npm test          # 全量单元测试
+npm run build     # 生产构建
+npm run preview   # 本地预览生产产物
 ```
 
-也可用 Bun：`bun install && bun run dev` / `bun run build`。
+### 仓库大文件与验收截图规范
+
+- 验收截图、录屏与 E2E 输出请直接粘贴到对应的 GitHub Issue / PR 描述或评论区，**不要提交到仓库**（`evidence/` 与各类临时截图目录已被 `.gitignore` 忽略）。
+- 视觉与 E2E 脚本（`scripts/visual-*.mjs`、`scripts/e2e-*.mts`）默认输出到 `/tmp/`，不会在工作区产生未跟踪文件。
+- 随包发布的离线资源（如 `public/audio/`、插画 WebP）需控制体积并优先使用压缩格式。
 
 ## 功能说明
 

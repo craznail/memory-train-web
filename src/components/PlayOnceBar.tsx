@@ -23,6 +23,8 @@ export function PlayOnceBar({
   const locked = playedOnce && !allowReplay && !playing;
   const loading = playing && playStatus === 'loading';
   const fallback = playing && playStatus === 'error';
+  const ttsUnavailable = playing && playStatus === 'tts_unavailable';
+  const hasFallbackNotice = fallback || ttsUnavailable;
   const disabled = playing || (playedOnce && !allowReplay);
 
   const barClass = [
@@ -50,16 +52,21 @@ export function PlayOnceBar({
         {buttonLabel}
       </button>
       {fallback && (
-        <p className="muted" style={{ marginTop: 8, textAlign: 'center' }}>
+        <p className="muted" role="status" style={{ marginTop: 8, textAlign: 'center' }}>
           预录加载失败，已切换系统语音兜底
         </p>
       )}
-      {hint && !fallback && (
+      {ttsUnavailable && (
+        <p className="muted" role="status" style={{ marginTop: 8, textAlign: 'center' }}>
+          系统语音不可用，已自动跳过朗读
+        </p>
+      )}
+      {hint && !hasFallbackNotice && (
         <p className="muted" style={{ marginTop: 8, textAlign: 'center' }}>
           {hint}
         </p>
       )}
-      {!hint && !allowReplay && !fallback && (
+      {!hint && !allowReplay && !hasFallbackNotice && (
         <p className="muted" style={{ marginTop: 8, textAlign: 'center' }}>
           请集中注意力，材料只播放一次
         </p>

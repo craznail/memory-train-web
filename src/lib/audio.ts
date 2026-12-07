@@ -1,9 +1,16 @@
 import { speak, stopSpeaking } from './tts';
 
-export type PlayStatus = 'idle' | 'loading' | 'playing' | 'ended' | 'error';
+export type PlayStatus =
+  | 'idle'
+  | 'loading'
+  | 'playing'
+  | 'ended'
+  | 'error'
+  | 'tts_unavailable';
 
 let currentAudio: HTMLAudioElement | null = null;
 let progressTimer: ReturnType<typeof setInterval> | null = null;
+let activeSessionId = 0;
 
 function clearProgressTimer(): void {
   if (progressTimer) {
@@ -13,22 +20,30 @@ function clearProgressTimer(): void {
 }
 
 export function stopPlayback(): void {
+  activeSessionId += 1;
   clearProgressTimer();
   if (currentAudio) {
-    currentAudio.pause();
-    currentAudio.src = '';
+    const audio = currentAudio;
     currentAudio = null;
+    audio.pause();
+    audio.removeAttribute('src');
+    audio.load();
   }
   stopSpeaking();
 }
 
 function startFakeProgress(
+  sessionId: number,
   durationMs: number,
   onProgress?: (ratio: number) => void,
 ): void {
   clearProgressTimer();
   const start = Date.now();
   progressTimer = setInterval(() => {
+    if (sessionId !== activeSessionId) {
+      clearProgressTimer();
+      return;
+    }
     const ratio = Math.min(1, (Date.now() - start) / durationMs);
     onProgress?.(ratio);
     if (ratio >= 1) clearProgressTimer();
@@ -48,8 +63,13 @@ export function playPassage(opts: {
 }): void {
   const { text, audioUrl, estimatedDurationMs, onStatus, onProgress, onEnd } = opts;
   stopPlayback();
+  const sessionId = ++activeSessionId;
+  const isActive = () => sessionId === activeSessionId;
 
+  let finished = false;
   const finish = () => {
+    if (finished || !isActive()) return;
+    finished = true;
     clearProgressTimer();
     currentAudio = null;
     onProgress?.(1);
@@ -57,31 +77,43 @@ export function playPassage(opts: {
     onEnd?.();
   };
 
-  const fallbackTts = (reason?: string) => {
-    if (reason) console.warn('[audio] fallback TTS:', reason);
-    onStatus?.('error');
-    onStatus?.('playing');
+  const runTts = (statusBeforeSpeak: 'playing' | 'error') => {
+    if (!isActive()) return;
+    onStatus?.(statusBeforeSpeak);
     const dur = estimatedDurationMs ?? Math.max(12000, text.length * 260);
-    startFakeProgress(dur, onProgress);
+    startFakeProgress(sessionId, dur, onProgress);
     speak(text, {
       onEnd: finish,
-      onError: finish,
+      onError: () => {
+        if (!isActive()) return;
+        clearProgressTimer();
+        onStatus?.('tts_unavailable');
+      },
     });
   };
 
+  const fallbackTts = (reason?: string) => {
+    if (!isActive()) return;
+    if (reason) console.warn('[audio] fallback TTS:', reason);
+    if (currentAudio) {
+      currentAudio.pause();
+      currentAudio = null;
+    }
+    runTts('error');
+  };
+
   if (!audioUrl) {
-    onStatus?.('playing');
-    const dur = estimatedDurationMs ?? Math.max(12000, text.length * 260);
-    startFakeProgress(dur, onProgress);
-    speak(text, { onEnd: finish, onError: finish });
+    runTts('playing');
     return;
   }
 
   onStatus?.('loading');
   const audio = new Audio(audioUrl);
+  audio.preload = 'auto';
   currentAudio = audio;
 
   const onCanPlay = () => {
+    if (!isActive()) return;
     onStatus?.('playing');
     audio.play().catch((err) => {
       fallbackTts(String(err));
@@ -89,6 +121,7 @@ export function playPassage(opts: {
   };
 
   const onTime = () => {
+    if (!isActive()) return;
     if (audio.duration && Number.isFinite(audio.duration) && audio.duration > 0) {
       onProgress?.(audio.currentTime / audio.duration);
     }

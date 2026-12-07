@@ -12,6 +12,12 @@ dist
 dist-ssr
 *.local
 
+# Non-npm lockfiles (project standardizes on npm + package-lock.json)
+bun.lock
+bun.lockb
+yarn.lock
+pnpm-lock.yaml
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
@@ -22,14 +28,26 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Android / Capacitor generated files
 android/.gradle/
 android/app/build/
 android/build/
 android/captures/
-android/local.properties/
+android/local.properties
 android/.idea/
 *.iml
 .capacitor/
 
+# Temporary visual / E2E evidence & verification outputs (paste into Issue/PR instead)
+evidence/
+tmp/
+visual-shots/
+visual-feedback/
+card-shots/
+*-shots/
+layout-check.json
+playwright-report/
+test-results/
 scripts/mock-image-api-headers.log
 scripts/*.log

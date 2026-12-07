@@ -89,7 +89,9 @@ export function PlayCard({ phase, playedOnce, playStatus = 'idle', onPlay, img1x
           )}
         </div>
         {playing && playStatus === 'error' ? (
-          <p className="v2-play-note">预录加载失败，已切换系统语音兜底</p>
+          <p className="v2-play-note" role="status">预录加载失败，已切换系统语音兜底</p>
+        ) : playing && playStatus === 'tts_unavailable' ? (
+          <p className="v2-play-note" role="status">系统语音不可用，已自动跳过朗读</p>
         ) : (
           <p className="v2-play-note">{played ? (canReplay ? '没听清可以再听一遍' : '材料已播放，不可重听') : note ?? (canReplay ? '请集中注意力听材料' : '请集中注意力，材料只播放一次')}</p>
         )}

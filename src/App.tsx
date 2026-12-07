@@ -1,4 +1,5 @@
-import { HashRouter, Routes, Route } from 'react-router-dom';
+import { useEffect, useRef } from 'react';
+import { HashRouter, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
 import { Home } from './pages/Home';
 import { TestSession } from './pages/TestSession';
 import { TestResult } from './pages/TestResult';
@@ -15,10 +16,34 @@ import { PalaceStudio } from './pages/studio/PalaceStudio';
 import { WrongBook } from './pages/WrongBook';
 import { Records } from './pages/Records';
 import { Settings } from './pages/Settings';
+import { registerAndroidBackHandler } from './lib/native';
+
+function AndroidBackHandler() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const pathnameRef = useRef(location.pathname);
+
+  useEffect(() => {
+    pathnameRef.current = location.pathname;
+  }, [location.pathname]);
+
+  useEffect(
+    () =>
+      registerAndroidBackHandler({
+        getPathname: () => pathnameRef.current,
+        goBack: () => navigate(-1),
+        goHome: () => navigate('/', { replace: true }),
+      }),
+    [navigate],
+  );
+
+  return null;
+}
 
 export default function App() {
   return (
     <HashRouter>
+      <AndroidBackHandler />
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/settings" element={<Settings />} />
