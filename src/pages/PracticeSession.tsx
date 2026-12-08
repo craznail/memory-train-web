@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Layout } from '../components/Layout';
 import { PlayCard } from '../components/v2/V2';
 import land1x from '../assets/illustrations/hero-elephant-landscape@1x.webp';
@@ -9,18 +9,24 @@ import { QuestionCard } from '../components/QuestionCard';
 import { SessionStatusBar } from '../components/SessionStatusBar';
 import { CoachBar } from '../components/CoachBar';
 import { CoachReviewCard } from '../components/CoachReviewCard';
-import { pickPaper, LEVEL_LABEL, papersByLevel } from '../data/papers';
+import { pickPaper, LEVEL_LABEL, papersByLevelForAudience } from '../data/papers';
 import type { PaperLevel } from '../types';
 import { useListenSession } from '../hooks/useListenSession';
 import { gradeAnswers, summarizePractice, isAnswerCorrect } from '../lib/scoring';
 import { recordQuestionResult } from '../lib/wrongBook';
 import { recordPracticeSet } from '../lib/records';
 import { loadPlaybackRate, savePlaybackRate, type PlaybackRate } from '../lib/playbackPrefs';
+import { getAudienceMeta, loadAudiencePack, type AudiencePack } from '../lib/audiencePrefs';
 import {
   loadPracticedPaperIds,
   markPaperPracticed,
   pickFirstUnpracticed,
 } from '../lib/practiceProgress';
+import {
+  createVariantSeed,
+  generateVariantPaper,
+  isVariantPaperId,
+} from '../lib/variantPaper';
 
 const LEVELS: PaperLevel[] = ['easy', 'medium', 'hard'];
 
@@ -35,42 +41,69 @@ function LockIcon() {
 
 export function PracticeSession() {
   const [params, setParams] = useSearchParams();
+  const audience = loadAudiencePack();
   const raw = params.get('level') as PaperLevel | null;
   const level: PaperLevel = raw && LEVELS.includes(raw) ? raw : 'medium';
   const paperId = params.get('paper') ?? undefined;
+  const isVariant = params.get('mode') === 'variant';
+  const rawSeed = Number(params.get('seed'));
+  const variantSeed = Number.isFinite(rawSeed) && rawSeed > 0 ? Math.floor(rawSeed) : 100001;
+
   return (
     <PracticeRun
-      key={`${level}:${paperId ?? ''}`}
+      key={isVariant ? `variant:${audience}:${level}:${variantSeed}` : `${audience}:${level}:${paperId ?? ''}`}
+      audience={audience}
       level={level}
       paperId={paperId}
-      onLevel={(l) => setParams({ level: l }, { replace: true })}
+      isVariant={isVariant}
+      variantSeed={variantSeed}
+      onLevel={(l) =>
+        isVariant
+          ? setParams({ level: l, mode: 'variant', seed: String(createVariantSeed(variantSeed)) }, { replace: true })
+          : setParams({ level: l }, { replace: true })
+      }
       onPaper={(id) => setParams({ level, paper: id }, { replace: true })}
+      onNewVariant={() =>
+        setParams({ level, mode: 'variant', seed: String(createVariantSeed(variantSeed)) }, { replace: true })
+      }
     />
   );
 }
 
 function PracticeRun({
+  audience,
   level,
   paperId,
+  isVariant,
+  variantSeed,
   onLevel,
   onPaper,
+  onNewVariant,
 }: {
+  audience: AudiencePack;
   level: PaperLevel;
   paperId?: string;
+  isVariant: boolean;
+  variantSeed: number;
   onLevel: (l: PaperLevel) => void;
   onPaper: (id: string) => void;
+  onNewVariant: () => void;
 }) {
   const navigate = useNavigate();
-  const papers = useMemo(() => papersByLevel(level), [level]);
+  const audienceMeta = getAudienceMeta(audience);
+  const papers = useMemo(() => papersByLevelForAudience(level, audience), [level, audience]);
   const practicedIds = useMemo(() => loadPracticedPaperIds(), []);
   const practicedSet = useMemo(() => new Set(practicedIds), [practicedIds]);
   const paper = useMemo(() => {
+    if (isVariant) {
+      return generateVariantPaper(level, variantSeed, audience);
+    }
     if (paperId) {
       const found = papers.find((p) => p.id === paperId);
       if (found) return found;
     }
-    return pickFirstUnpracticed(papers, practicedIds) ?? papers[0] ?? pickPaper(undefined, level);
-  }, [papers, paperId, practicedIds, level]);
+    return pickFirstUnpracticed(papers, practicedIds) ?? papers[0] ?? pickPaper(undefined, level, audience);
+  }, [isVariant, variantSeed, audience, papers, paperId, practicedIds, level]);
   const [playbackRate, setPlaybackRate] = useState<PlaybackRate>(() => loadPlaybackRate());
   const onPlaybackRateChange = (rate: PlaybackRate) => {
     setPlaybackRate(rate);
@@ -97,7 +130,9 @@ function PracticeRun({
     const summary = summarizePractice(records);
     // 学习记录 (#18): only a fully finished set is counted.
     recordPracticeSet(records);
-    markPaperPracticed(paper.id);
+    if (!isVariantPaperId(paper.id)) {
+      markPaperPracticed(paper.id);
+    }
     navigate('/practice/end', {
       state: { summary, paperId: paper.id, records },
       replace: true,
@@ -120,7 +155,11 @@ function PracticeRun({
   };
 
   return (
-    <Layout title="练听力">
+    <Layout
+      title="练听力"
+      confirmExit={locked}
+      exitMessage="本套练习尚未完成，离开后本轮进度不会保存"
+    >
       <SessionStatusBar
         phase={session.phase}
         withInterference={session.withInterference}
@@ -150,12 +189,21 @@ function PracticeRun({
       </div>
 
       <div className="card" style={{ padding: '12px 16px' }}>
-        <div className="muted">练习材料（不计分） · {LEVEL_LABEL[paper.level]}</div>
+        <div className="audience-row-meta">
+          <div className="muted">
+            {isVariant ? `动态变式题（TTS 朗读 · 不计分）` : `练习材料（不计分）`} · {LEVEL_LABEL[paper.level]}
+          </div>
+          {!locked && (
+            <Link to="/settings" className="audience-inline-link" data-testid="practice-audience-link">
+              {audienceMeta.label} · 切换 ›
+            </Link>
+          )}
+        </div>
         <div style={{ fontWeight: 700 }}>{paper.title}</div>
         <div className="paper-chips" role="radiogroup" aria-label="选择试卷" data-testid="paper-chips">
           {papers.map((p, i) => {
             const done = practicedSet.has(p.id);
-            const active = p.id === paper.id;
+            const active = !isVariant && p.id === paper.id;
             return (
               <button
                 key={p.id}
@@ -175,6 +223,17 @@ function PracticeRun({
               </button>
             );
           })}
+        </div>
+        <div className="variant-bar" data-testid="variant-bar">
+          <button
+            type="button"
+            className={isVariant ? 'variant-btn is-active' : 'variant-btn'}
+            disabled={locked}
+            onClick={onNewVariant}
+            data-testid="variant-trigger"
+          >
+            {isVariant ? '换一道随机变式题' : '随机生成新变式题（无限题库）'}
+          </button>
         </div>
       </div>
 
@@ -214,6 +273,7 @@ function PracticeRun({
       {session.phase === 'interference' && paper.interference && (
         <InterferenceCard
           prompt={paper.interference.prompt}
+          task={paper.interference}
           value={session.interferenceInput}
           onChange={session.setInterferenceInput}
           onSubmit={session.submitInterference}

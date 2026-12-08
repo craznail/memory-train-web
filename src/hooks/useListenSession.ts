@@ -8,6 +8,7 @@ import {
   saveCoachEnabled,
   tipForProgress,
 } from '../lib/coach';
+import { isInterferenceCorrect } from '../lib/interference';
 
 export interface UseListenSessionOptions {
   paper: Paper;
@@ -206,9 +207,7 @@ export function useListenSession({
   }, [mode, playedOnce, listeningAgain, paper.passage, paper.audioUrl, playbackRate]);
 
   const submitInterference = useCallback(() => {
-    const expected = paper.interference?.answer;
-    const num = Number(interferenceInput.trim());
-    const ok = expected !== undefined && num === expected;
+    const ok = isInterferenceCorrect(paper.interference, interferenceInput);
     setInterferenceCorrect(ok);
     setPhase('answering');
     setCurrentQ(0);

@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Layout } from '../components/Layout';
 import { PlayCard, ProgressBar, ChoiceList, Chevron } from '../components/v2/V2';
 import land1x from '../assets/illustrations/hero-elephant-landscape@1x.webp';
@@ -8,7 +8,8 @@ import { InterferenceCard } from '../components/InterferenceCard';
 import { SessionStatusBar } from '../components/SessionStatusBar';
 import { CoachBar } from '../components/CoachBar';
 import { CoachReviewCard } from '../components/CoachReviewCard';
-import { TEST_PAPERS, pickPaperByIndex } from '../data/papers';
+import { testPapersForAudience, pickPaperByIndex } from '../data/papers';
+import { getAudienceMeta, loadAudiencePack } from '../lib/audiencePrefs';
 import { useListenSession } from '../hooks/useListenSession';
 import { gradeAnswers, computeTestScore } from '../lib/scoring';
 import { saveScore } from '../lib/storage';
@@ -18,8 +19,11 @@ import { recordTestDone } from '../lib/records';
 export function TestSession() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
+  const audience = loadAudiencePack();
+  const audienceMeta = getAudienceMeta(audience);
+  const testPapers = useMemo(() => testPapersForAudience(audience), [audience]);
   const paperIndex = Number(params.get('p') ?? '0') || 0;
-  const paper = useMemo(() => pickPaperByIndex(paperIndex), [paperIndex]);
+  const paper = useMemo(() => pickPaperByIndex(paperIndex, audience), [paperIndex, audience]);
 
   const session = useListenSession({ paper, mode: 'test' });
 
@@ -50,7 +54,11 @@ export function TestSession() {
   };
 
   return (
-    <Layout title="测听力">
+    <Layout
+      title="测听力"
+      confirmExit={session.phase !== 'ready'}
+      exitMessage="正在正式测听力，离开后本次作答不会计分"
+    >
       {session.phase !== 'answering' && session.phase !== 'interference' && (
         <>
       <SessionStatusBar
@@ -60,16 +68,23 @@ export function TestSession() {
       />
 
       <div className="card" style={{ padding: '12px 16px' }}>
-        <div className="muted">本次试卷</div>
+        <div className="audience-row-meta">
+          <div className="muted">本次试卷</div>
+          {session.phase === 'ready' && (
+            <Link to="/settings" className="audience-inline-link" data-testid="test-audience-link">
+              {audienceMeta.label} · 切换 ›
+            </Link>
+          )}
+        </div>
         <div style={{ fontWeight: 700 }}>{paper.title}</div>
         <div className="paper-chips" role="radiogroup" aria-label="选择试卷">
-          {TEST_PAPERS.map((p, i) => (
+          {testPapers.map((p, i) => (
             <button
               key={p.id}
               type="button"
               role="radio"
-              aria-checked={i === paperIndex % TEST_PAPERS.length}
-              className={i === paperIndex % TEST_PAPERS.length ? 'paper-chip is-active' : 'paper-chip'}
+              aria-checked={i === paperIndex % testPapers.length}
+              className={i === paperIndex % testPapers.length ? 'paper-chip is-active' : 'paper-chip'}
               disabled={session.phase !== 'ready'}
               onClick={() => navigate(`/test?p=${i}`, { replace: true })}
             >
@@ -113,6 +128,7 @@ export function TestSession() {
       {session.phase === 'interference' && paper.interference && (
         <InterferenceCard
           prompt={paper.interference.prompt}
+          task={paper.interference}
           value={session.interferenceInput}
           onChange={session.setInterferenceInput}
           onSubmit={session.submitInterference}

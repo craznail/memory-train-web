@@ -11,6 +11,8 @@ const FIXED_KEYS = new Set([
   'coachEnabled',
   'mt-playback-rate',
   'memory-train-practiced-papers',
+  'mt-palace-route',
+  'mt-audience-pack',
 ]);
 
 const DAILY_KEY_RE = /^memory-train-daily-\d{4}-\d{2}-\d{2}$/;
@@ -21,6 +23,7 @@ const JSON_KEYS = new Set([
   'memory-train-wrong-book',
   'mt-confirmed-scenes',
   'memory-train-practiced-papers',
+  'mt-palace-route',
 ]);
 
 /** Minimal Storage subset so all functions can be unit-tested without a browser. */

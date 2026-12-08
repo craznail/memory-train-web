@@ -22,6 +22,16 @@ export interface ChunkHint {
 
 export type PaperLevel = 'easy' | 'medium' | 'hard';
 
+export type InterferenceKind = 'math' | 'reverse' | 'parity';
+
+export interface InterferenceTask {
+  kind?: InterferenceKind;
+  prompt: string;
+  answer: number | string;
+  /** Quick-pick choices for choice-based interference tasks (e.g. 奇偶速判). */
+  choices?: string[];
+}
+
 export interface Paper {
   id: string;
   title: string;
@@ -36,13 +46,10 @@ export interface Paper {
   /** Chunking groups for teach mode second listen */
   chunks: ChunkHint[];
   questions: Question[];
-  /** Whether this paper includes anti-interference math */
+  /** Whether this paper includes anti-interference task */
   withInterference: boolean;
-  /** Simple math prompt, e.g. "3 + 5 = ?" */
-  interference?: {
-    prompt: string;
-    answer: number;
-  };
+  /** Anti-interference prompt (mental math, reverse-digit recall, or parity check) */
+  interference?: InterferenceTask;
 }
 
 export type TrackMode = 'test' | 'teach' | 'practice';

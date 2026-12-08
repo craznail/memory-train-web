@@ -18,6 +18,7 @@ import { pickPaperByIndex } from '../data/papers';
 import { getMethod } from '../data/methods';
 import { useListenSession } from '../hooks/useListenSession';
 import { loadConfirmedScenes, placeConfirmedImage, imageUrlForPeg } from '../lib/confirmedScenes';
+import { loadPalaceRoute } from '../lib/palaceRoute';
 import { useDisplayScenes } from '../hooks/useDisplayScenes';
 import { gradeAnswers, summarizePractice, isAnswerCorrect } from '../lib/scoring';
 import type { PracticeSummary } from '../types';
@@ -100,7 +101,7 @@ export function TeachSession() {
   const palacePegs = useMemo(
     () =>
       method?.id === 'palace'
-        ? method.replayCues.map((cue) => ({ id: cue, slip: cue }))
+        ? loadPalaceRoute().map((site) => ({ id: site.name, slip: site.name }))
         : [],
     [method],
   );
@@ -166,8 +167,14 @@ export function TeachSession() {
 
   const isChunking = method.id === 'chunking';
 
+  const sessionActive = session.phase !== 'ready' && session.phase !== 'compare';
+
   return (
-    <Layout title={method.title}>
+    <Layout
+      title={method.title}
+      confirmExit={sessionActive}
+      exitMessage="方法教学尚未走完，离开后当前进度会重置"
+    >
       <StepDots steps={STEPS} active={stepIndex} />
       <p className="muted" style={{ textAlign: 'center', marginTop: -4 }}>教学流程不计正式分</p>
 

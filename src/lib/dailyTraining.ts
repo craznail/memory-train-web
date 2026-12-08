@@ -1,4 +1,17 @@
-import { PAPERS } from '../data/papers';
+import { papersForAudience } from '../data/papers';
+import type { Paper, PaperLevel } from '../types';
+import { loadAudiencePack, type AudiencePack } from './audiencePrefs';
+import { loadScoreHistory } from './storage';
+
+export type DailyDifficultyTier = 'foundation' | 'starter' | 'standard' | 'challenge';
+
+export interface DailyTierInfo {
+  tier: DailyDifficultyTier;
+  label: string;
+  note: string;
+  levels: [PaperLevel, PaperLevel, PaperLevel];
+  interferenceSlots: number;
+}
 
 export interface DailyRound {
   paperId: string;
@@ -15,6 +28,12 @@ export interface DailyPlan {
   /** Index of the next round to play (0..rounds.length) */
   currentIndex: number;
   completed: boolean;
+  /** Adaptive difficulty tier chosen when building the plan (optional for older saves). */
+  tier?: DailyDifficultyTier;
+  tierLabel?: string;
+  tierNote?: string;
+  /** Audience pack active when this plan was built. */
+  audience?: AudiencePack;
 }
 
 const PREFIX = 'memory-train-daily-';
@@ -30,48 +49,122 @@ function storageKey(date: string): string {
   return `${PREFIX}${date}`;
 }
 
-/** Build a 3-round plan: shuffle papers, ensure ≥1 with interference */
-export function buildDailyPlan(date: string): DailyPlan {
-  const shuffled = [...PAPERS].sort(() => Math.random() - 0.5);
-  const withI = shuffled.filter((p) => p.withInterference && p.interference);
-  const rest = shuffled.filter((p) => !withI.includes(p));
-  // Guarantee at least one paper that actually has a math prompt, then fill.
-  const picked = [...withI.slice(0, 1), ...rest, ...withI.slice(1)].slice(0, 3);
-  while (picked.length < 3) {
-    picked.push(PAPERS[picked.length % PAPERS.length]);
+/** Pick today's adaptive 3-round difficulty tier from the latest formal test score. */
+export function resolveDailyTier(latestScore: number | null | undefined): DailyTierInfo {
+  if (typeof latestScore !== 'number' || !Number.isFinite(latestScore)) {
+    return {
+      tier: 'starter',
+      label: '均衡起步',
+      note: '尚未正式测听力，先安排 1 初级 + 2 中级循序热身',
+      levels: ['easy', 'medium', 'medium'],
+      interferenceSlots: 1,
+    };
   }
-  const rounds: DailyRound[] = picked.map((p, i) => ({
-    paperId: p.id,
-    // Only enable 抗干扰 when the paper has a prompt; keep ≥1 such round when possible.
-    withInterference: Boolean(p.withInterference && p.interference && (i === 0 || i === 1)),
-    done: false,
-  }));
+  const score = Math.round(latestScore);
+  if (score < 60) {
+    return {
+      tier: 'foundation',
+      label: '基础巩固',
+      note: `结合上次测评（${score} 分），今日以 2 初级 + 1 中级打牢基础`,
+      levels: ['easy', 'easy', 'medium'],
+      interferenceSlots: 1,
+    };
+  }
+  if (score >= 85) {
+    return {
+      tier: 'challenge',
+      label: '进阶挑战',
+      note: `上次测评 ${score} 分，今日提升至 1 中级 + 2 高级强化抗干扰`,
+      levels: ['medium', 'hard', 'hard'],
+      interferenceSlots: 2,
+    };
+  }
+  return {
+    tier: 'standard',
+    label: '稳步进阶',
+    note: `结合上次测评（${score} 分），今日由初级 → 中级 → 高级逐轮升级`,
+    levels: ['easy', 'medium', 'hard'],
+    interferenceSlots: 2,
+  };
+}
+
+function shuffle<T>(list: readonly T[]): T[] {
+  return [...list].sort(() => Math.random() - 0.5);
+}
+
+/** Build a 3-round plan adapted to latestScore & audience; always ensures ≥1 with interference when available. */
+export function buildDailyPlan(
+  date: string,
+  latestScore?: number | null,
+  audience: AudiencePack = 'general',
+): DailyPlan {
+  const tierInfo = resolveDailyTier(latestScore);
+  const bank = papersForAudience(audience);
+  const pools: Record<PaperLevel, Paper[]> = {
+    easy: shuffle(bank.filter((p) => p.level === 'easy')),
+    medium: shuffle(bank.filter((p) => p.level === 'medium')),
+    hard: shuffle(bank.filter((p) => p.level === 'hard')),
+  };
+  const used = new Set<string>();
+  const picked: Paper[] = [];
+
+  for (const level of tierInfo.levels) {
+    const candidate = pools[level].find((p) => !used.has(p.id))
+      ?? shuffle(bank).find((p) => !used.has(p.id))
+      ?? bank[picked.length % bank.length];
+    used.add(candidate.id);
+    picked.push(candidate);
+  }
+
+  let remainingInterference = tierInfo.interferenceSlots;
+  const rounds: DailyRound[] = picked.map((p) => {
+    const canInterfere = Boolean(p.withInterference && p.interference);
+    const enable = canInterfere && remainingInterference > 0;
+    if (enable) remainingInterference -= 1;
+    return {
+      paperId: p.id,
+      withInterference: enable,
+      done: false,
+    };
+  });
+
   if (!rounds.some((r) => r.withInterference)) {
     const idx = picked.findIndex((p) => p.withInterference && p.interference);
     if (idx >= 0) rounds[idx].withInterference = true;
   }
+
   return {
     date,
     rounds,
     currentIndex: 0,
     completed: false,
+    tier: tierInfo.tier,
+    tierLabel: tierInfo.label,
+    tierNote: tierInfo.note,
+    audience,
   };
 }
 
 export function loadOrCreateDailyPlan(): DailyPlan {
   const date = localDateKey();
+  const audience = loadAudiencePack();
   try {
     const raw = localStorage.getItem(storageKey(date));
     if (raw) {
       const parsed = JSON.parse(raw) as DailyPlan;
       if (parsed.date === date && Array.isArray(parsed.rounds) && parsed.rounds.length === 3) {
-        return parsed;
+        const started = parsed.rounds.some((r) => r.done);
+        const storedAudience = parsed.audience ?? 'general';
+        if (started || storedAudience === audience) {
+          return parsed;
+        }
       }
     }
   } catch {
     /* ignore */
   }
-  const plan = buildDailyPlan(date);
+  const latestScore = loadScoreHistory().latest?.overall ?? null;
+  const plan = buildDailyPlan(date, latestScore, audience);
   saveDailyPlan(plan);
   return plan;
 }

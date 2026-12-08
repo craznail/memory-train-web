@@ -1,6 +1,8 @@
+import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { ScoreCard } from '../components/ScoreCard';
 import { EntryCard } from '../components/EntryCard';
+import { PWAInstallButton } from '../components/PWAInstallButton';
 import { WrongBookEntry } from '../components/v2/WrongBookEntry';
 import { wrongBookCount } from '../lib/wrongBook';
 import { MethodStrip } from '../components/MethodStrip';
@@ -8,6 +10,13 @@ import { StudioCard } from '../components/StudioCard';
 import type { StudioKey } from '../data/studioArt';
 import { loadScoreHistory } from '../lib/storage';
 import { peekDailyProgress, type DailyProgress } from '../lib/dailyTraining';
+import { loadRecords } from '../lib/records';
+import {
+  ONBOARDING_STEPS,
+  dismissOnboarding,
+  isOnboardingDismissed,
+  shouldShowOnboarding,
+} from '../lib/onboarding';
 import { greetingFor } from '../lib/greeting';
 import hero1x from '../assets/illustrations/hero-elephant-landscape@1x.webp';
 import hero2x from '../assets/illustrations/hero-elephant-landscape@2x.webp';
@@ -44,11 +53,25 @@ function ctaLabel(p: DailyProgress): string {
 export function Home() {
   // Subscribe to route transitions so returning to / refreshes read-only snapshots.
   useLocation();
+  const [dismissed, setDismissed] = useState(() => isOnboardingDismissed());
   const history = loadScoreHistory();
   // Read-only: never creates today's plan (that happens on /daily).
   const progress = peekDailyProgress();
+  const records = loadRecords();
   const greeting = greetingFor();
   const wrongCount = wrongBookCount();
+  const showOnboarding = shouldShowOnboarding({
+    history: history.history,
+    dailyProgress: progress,
+    records,
+    wrongCount,
+    dismissed,
+  });
+
+  const onDismissOnboarding = () => {
+    dismissOnboarding();
+    setDismissed(true);
+  };
 
   const pct = Math.round((progress.done / progress.total) * 100);
 
@@ -95,6 +118,39 @@ export function Home() {
         </span>
       </Link>
 
+      {showOnboarding && (
+        <section className="card onboarding-card enter" aria-labelledby="onboarding-h" data-testid="onboarding-card">
+          <div className="onboarding-hd">
+            <div>
+              <h2 id="onboarding-h" className="serif onboarding-title">新手 3 步上手</h2>
+              <p className="muted onboarding-sub">第一次来？按这个顺序最快看到变化</p>
+            </div>
+            <button
+              type="button"
+              className="onboarding-dismiss"
+              onClick={onDismissOnboarding}
+              data-testid="onboarding-dismiss"
+            >
+              知道了
+            </button>
+          </div>
+          <ol className="onboarding-steps">
+            {ONBOARDING_STEPS.map((step) => (
+              <li key={step.num}>
+                <Link to={step.to} className="onboarding-step press">
+                  <span className="onboarding-num">{step.num}</span>
+                  <span className="onboarding-step-body">
+                    <strong>{step.title}</strong>
+                    <span>{step.desc}</span>
+                  </span>
+                  <Chevron color="#8A6C5E" />
+                </Link>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+
       <Link to="/test" className="card home-test press enter">
         <img className="home-test-land" src={land1x} srcSet={`${land1x} 1x, ${land2x} 2x`} width={150} height={68} alt="" aria-hidden="true" loading="lazy" />
         <span className="home-test-icon">
@@ -140,6 +196,8 @@ export function Home() {
         <EntryCard to="/report" icon={reportIcon} title="能力报告" subtitle="看看你的进步" />
         <EntryCard to="/settings" icon={settingsIcon} title="设置" subtitle="个性化你的训练体验" />
       </nav>
+
+      <PWAInstallButton variant="inline" />
 
       <style>{`
         .home { gap: var(--gap-card); padding-top: 12px; }

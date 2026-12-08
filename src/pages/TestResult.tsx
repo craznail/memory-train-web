@@ -3,6 +3,7 @@ import { Layout } from '../components/Layout';
 import { CategoryIcon } from '../components/v2/ReportParts';
 import { PassageTranscript } from '../components/v2/PassageTranscript';
 import { computeCategoryStats, weakestTwo } from '../lib/scoring';
+import { prescriptionFor } from '../lib/weaknessAdvice';
 import type { AnswerRecord, ScoreBreakdown } from '../types';
 import { getPaperById } from '../data/papers';
 import hero1x from '../assets/illustrations/hero-elephant-landscape@1x.webp';
@@ -101,14 +102,38 @@ export function TestResult() {
           <span>正确率最低的类别，建议重点练习</span>
         </div>
         {weak.length ? (
-          <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
-            {weak.map((w) => (
-              <span key={w.category} className="weak-chip" data-testid="weak-chip">
-                <CategoryIcon category={w.category} size={28} />
-                {w.category}
-              </span>
-            ))}
-          </div>
+          <>
+            <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
+              {weak.map((w) => (
+                <span key={w.category} className="weak-chip" data-testid="weak-chip">
+                  <CategoryIcon category={w.category} size={28} />
+                  {w.category}
+                </span>
+              ))}
+            </div>
+            <ul className="weak-rx-list" data-testid="weak-rx-list">
+              {weak.map((w) => {
+                const rx = prescriptionFor(w.category);
+                return (
+                  <li key={w.category} className="weak-rx-item">
+                    <div className="weak-rx-copy">
+                      <b>{w.category}</b>：{rx.tip}
+                    </div>
+                    <div className="weak-rx-links">
+                      <Link to={`/teach/${rx.methodId}`} className="weak-link">
+                        学「{rx.methodTitle}」 ›
+                      </Link>
+                      {rx.studioTo && rx.studioLabel && (
+                        <Link to={rx.studioTo} className="weak-link is-sub">
+                          去{rx.studioLabel} ›
+                        </Link>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </>
         ) : (
           <p className="success-text" style={{ fontWeight: 600 }}>全部答对，暂无弱项！</p>
         )}

@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import type { CategoryStat, ScoreBreakdown, WeakCategory } from '../../types';
 import { categoryPct, weakestTwo } from '../../lib/scoring';
+import { prescriptionFor } from '../../lib/weaknessAdvice';
 
 /** Category icons — warm orange / cream only (#13). */
 const ICON_PATHS: Record<WeakCategory, ReactNode> = {
@@ -89,7 +91,13 @@ export function HistoryLine({ history }: { history: ScoreBreakdown[] }) {
   );
 }
 
-export function WeakCards({ stats }: { stats: CategoryStat[] }) {
+export function WeakCards({
+  stats,
+  wrongCounts,
+}: {
+  stats: CategoryStat[];
+  wrongCounts?: Partial<Record<WeakCategory, number>>;
+}) {
   const weak = weakestTwo(stats);
   return (
     <section className="card" aria-labelledby="weak-h">
@@ -98,15 +106,39 @@ export function WeakCards({ stats }: { stats: CategoryStat[] }) {
         <p className="success-text" style={{ fontWeight: 600 }}>五类全部答对，暂无弱项，继续保持！</p>
       ) : (
         <div className="weak-grid">
-          {weak.map((w) => (
-            <div key={w.category} className="weak-card" data-testid="weak-card">
-              <CategoryIcon category={w.category} size={38} />
-              <div>
-                <div className="weak-name">{w.category}</div>
-                <div className="weak-sub">正确率 {w.pct}%</div>
+          {weak.map((w) => {
+            const rx = prescriptionFor(w.category);
+            const wbCount = wrongCounts?.[w.category] ?? 0;
+            return (
+              <div key={w.category} className="weak-card" data-testid="weak-card">
+                <div className="weak-card-top">
+                  <CategoryIcon category={w.category} size={38} />
+                  <div>
+                    <div className="weak-name">{w.category}</div>
+                    <div className="weak-sub">正确率 {w.pct}%</div>
+                  </div>
+                </div>
+                <div className="weak-actions">
+                  <Link to={`/teach/${rx.methodId}`} className="weak-link" data-testid="weak-method-link">
+                    用「{rx.methodTitle}」练 ›
+                  </Link>
+                  {wbCount > 0 ? (
+                    <Link
+                      to={`/wrongbook?cat=${encodeURIComponent(w.category)}`}
+                      className="weak-link is-sub"
+                      data-testid="weak-wrongbook-link"
+                    >
+                      复习错题 {wbCount} 题 ›
+                    </Link>
+                  ) : rx.studioTo && rx.studioLabel ? (
+                    <Link to={rx.studioTo} className="weak-link is-sub">
+                      去{rx.studioLabel} ›
+                    </Link>
+                  ) : null}
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </section>

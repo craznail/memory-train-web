@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { Layout } from '../components/Layout';
+import { PWAInstallButton } from '../components/PWAInstallButton';
 import {
   DAILY_LIMIT,
   PROVIDER_DEFAULTS,
@@ -29,6 +30,12 @@ import {
   savePlaybackRate,
   type PlaybackRate,
 } from '../lib/playbackPrefs';
+import {
+  AUDIENCE_PACKS,
+  loadAudiencePack,
+  saveAudiencePack,
+  type AudiencePack,
+} from '../lib/audiencePrefs';
 import { clearSceneImageCache } from '../lib/sceneImageCache';
 
 function EyeOpenIcon() {
@@ -87,8 +94,9 @@ export function Settings() {
   const [dailyCount, setDailyCount] = useState(() => getDailyCount());
   const [savedFlash, setSavedFlash] = useState(false);
 
-  // Playback rate preference
+  // Playback rate & audience pack preferences
   const [playbackRate, setPlaybackRate] = useState<PlaybackRate>(() => loadPlaybackRate());
+  const [audiencePack, setAudiencePack] = useState<AudiencePack>(() => loadAudiencePack());
 
   // Training data backup & reset state
   const [summary, setSummary] = useState<TrainingSummary>(() => summarizeTrainingData());
@@ -100,6 +108,11 @@ export function Settings() {
   const onPlaybackRateChange = (rate: PlaybackRate) => {
     setPlaybackRate(rate);
     savePlaybackRate(rate);
+  };
+
+  const onAudiencePackChange = (pack: AudiencePack) => {
+    setAudiencePack(pack);
+    saveAudiencePack(pack);
   };
 
   const configured = isConfigured(savedPrefs);
@@ -176,6 +189,7 @@ export function Settings() {
     if (!pendingImport) return;
     importTrainingBackup(pendingImport.backup);
     setPlaybackRate(loadPlaybackRate());
+    setAudiencePack(loadAudiencePack());
     setSummary(summarizeTrainingData());
     setPendingImport(null);
     setBackupMsg({ kind: 'ok', text: '训练数据已恢复，返回首页即可查看最新记录' });
@@ -185,6 +199,7 @@ export function Settings() {
     clearTrainingData();
     await clearSceneImageCache();
     setPlaybackRate(loadPlaybackRate());
+    setAudiencePack(loadAudiencePack());
     setSummary(summarizeTrainingData());
     setConfirmClear(false);
     setPendingImport(null);
@@ -193,6 +208,38 @@ export function Settings() {
 
   return (
     <Layout title="设置">
+      <section className="card stack" aria-label="适用人群与题库" data-testid="settings-audience">
+        <div>
+          <div style={{ fontWeight: 700 }}>适用人群与题库</div>
+          <p className="muted" style={{ marginTop: 4 }}>
+            切换后将同步作用于今日训练、练听力、测听力与随机变式题（原有错题本不受影响）
+          </p>
+        </div>
+        <div className="audience-grid" role="radiogroup" aria-label="选择适用人群题库">
+          {AUDIENCE_PACKS.map((pack) => {
+            const active = audiencePack === pack.id;
+            return (
+              <button
+                key={pack.id}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                className={active ? 'audience-opt is-active press' : 'audience-opt press'}
+                onClick={() => onAudiencePackChange(pack.id)}
+                data-testid={`audience-opt-${pack.id}`}
+              >
+                <span className="audience-opt-top">
+                  <strong>{pack.label}</strong>
+                  <span className="audience-opt-age">{pack.ageHint}</span>
+                </span>
+                <span className="audience-opt-desc">{pack.description}</span>
+                <span className="audience-opt-sample">示例：{pack.sampleTopics}</span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
       <section className="card stack" aria-label="朗读语速" data-testid="settings-playback">
         <div>
           <div style={{ fontWeight: 700 }}>朗读语速</div>
@@ -215,6 +262,8 @@ export function Settings() {
           ))}
         </div>
       </section>
+
+      <PWAInstallButton variant="section" />
 
       <section className="card stack" style={{ position: 'relative' }} aria-label="生图服务配置">
         <div

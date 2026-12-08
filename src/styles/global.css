@@ -1149,3 +1149,426 @@ button.wb-chip { font-family: inherit; cursor: pointer; }
   font-size: 12px;
 }
 
+/* ---- Batch 1: 弱项处方、错题今日可移出标签、会话防误退条 ---- */
+.weak-card {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+.weak-card-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.weak-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(232, 200, 170, 0.5);
+}
+.weak-link {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--color-primary-text);
+}
+.weak-link.is-sub {
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+
+.weak-rx-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+.weak-rx-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: #FFF6EC;
+  border: 1px solid rgba(232, 200, 170, 0.55);
+}
+.weak-rx-copy {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--color-text);
+}
+.weak-rx-links {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.wb-ready-banner {
+  margin-top: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  width: fit-content;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--color-success-soft);
+  color: var(--color-success);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.wb-ready-banner b {
+  font-weight: 900;
+}
+.wb-prog-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.wb-ready-tag {
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--color-success-soft);
+  color: var(--color-success);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.exit-guard {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  background: #FFF6EC;
+  border: 1.5px solid var(--color-primary);
+}
+.exit-guard-msg {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--color-text);
+  line-height: 1.5;
+}
+
+/* ---- Batch 2: 新手 3 步引导、今日训练自适应档位、多样抗干扰题型、报告进步总结 ---- */
+.onboarding-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  background: linear-gradient(180deg, #FFFDF9, #FFF6EB);
+  border: 1px solid rgba(232, 180, 128, 0.55);
+}
+.onboarding-hd {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.onboarding-title {
+  font-size: 17px;
+  line-height: 1.3;
+  color: var(--color-text);
+}
+.onboarding-sub {
+  margin-top: 2px;
+  font-size: 12.5px;
+}
+.onboarding-dismiss {
+  background: transparent;
+  border: none;
+  color: var(--color-text-secondary);
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 4px 6px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.onboarding-steps {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.onboarding-step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: #FFFFFF;
+  border: 1px solid rgba(232, 200, 170, 0.55);
+}
+.onboarding-num {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  background: var(--color-primary-soft);
+  color: var(--color-primary-text);
+  font-size: 12.5px;
+  font-weight: 800;
+}
+.onboarding-step-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+.onboarding-step-body strong {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--color-text);
+}
+.onboarding-step-body span {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+
+.daily-tier-pill {
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--color-primary-soft);
+  color: var(--color-primary-text);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.daily-tier-note {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  background: #FFF6EC;
+}
+
+.intf-hint {
+  font-size: 12.5px;
+  color: var(--color-text-secondary);
+  margin-bottom: 4px;
+}
+.intf-choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 10px;
+}
+.intf-choice {
+  min-height: 46px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid rgba(232, 200, 170, 0.85);
+  background: #FFFBF5;
+  color: var(--color-text);
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.intf-choice.is-selected {
+  background: var(--color-primary-soft);
+  border-color: var(--color-primary);
+  color: var(--color-primary-text);
+}
+
+.progress-summary-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px;
+  background: #FFF6EC;
+  border: 1px solid rgba(232, 180, 128, 0.55);
+}
+.progress-summary-card.is-up {
+  background: var(--color-success-soft);
+  border-color: rgba(42, 115, 67, 0.25);
+}
+.progress-summary-h {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--color-text);
+}
+.progress-summary-card.is-up .progress-summary-h {
+  color: var(--color-success);
+}
+.progress-summary-d {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--color-text-secondary);
+}
+
+/* ---- Batch 3: 动态变式题触发条、PWA 安装与离线提示 ---- */
+.variant-bar {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(232, 200, 170, 0.5);
+  display: flex;
+}
+.variant-btn {
+  width: 100%;
+  min-height: 38px;
+  padding: 6px 12px;
+  border-radius: var(--radius-sm);
+  border: 1.5px dashed rgba(232, 117, 26, 0.45);
+  background: #FFF8EF;
+  color: var(--color-primary-text);
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.variant-btn.is-active {
+  border-style: solid;
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+.variant-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.pwa-install-inline {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(232, 180, 128, 0.65);
+  background: #FFF6EB;
+  color: var(--color-primary-text);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.pwa-ios-guide {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: #FFF6EC;
+  border: 1px solid rgba(232, 200, 170, 0.65);
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--color-text);
+}
+.pwa-status-badge {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  padding: 4px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--color-success-soft);
+  color: var(--color-success);
+  font-size: 13px;
+  font-weight: 700;
+}
+.pwa-fallback-note {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.offline-pill {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  z-index: 60;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: var(--radius-pill);
+  background: #5A3A2C;
+  color: #FFFDF9;
+  font-size: 12.5px;
+  font-weight: 700;
+  box-shadow: 0 6px 20px rgba(90, 58, 44, 0.25);
+  white-space: nowrap;
+}
+.offline-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #F7A13C;
+}
+
+/* ---- 适用人群与题库切换 ---- */
+.audience-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+.audience-opt {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid rgba(232, 200, 170, 0.65);
+  background: #FFFBF5;
+  text-align: left;
+  cursor: pointer;
+}
+.audience-opt.is-active {
+  background: #FFF2E2;
+  border-color: var(--color-primary);
+}
+.audience-opt-top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.audience-opt-top strong {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--color-text);
+}
+.audience-opt.is-active .audience-opt-top strong {
+  color: var(--color-primary-text);
+}
+.audience-opt-age {
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: #F7E8D6;
+  color: var(--color-text-secondary);
+}
+.audience-opt.is-active .audience-opt-age {
+  background: var(--color-primary);
+  color: #fff;
+}
+.audience-opt-desc {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+}
+.audience-opt-sample {
+  font-size: 11.5px;
+  color: var(--color-primary-text);
+  font-weight: 600;
+}
+.audience-row-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.audience-inline-link {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-primary-text);
+  white-space: nowrap;
+}
+
+
+
+
+

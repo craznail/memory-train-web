@@ -1,7 +1,9 @@
 import { Suspense, lazy, useEffect, useRef } from 'react';
 import { HashRouter, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
 import { Home } from './pages/Home';
+import { OfflineIndicator } from './components/OfflineIndicator';
 import { registerAndroidBackHandler } from './lib/native';
+import { tryExitGuard } from './lib/exitGuard';
 
 const Settings = lazy(() => import('./pages/Settings').then((m) => ({ default: m.Settings })));
 const ScoreReport = lazy(() => import('./pages/ScoreReport').then((m) => ({ default: m.ScoreReport })));
@@ -42,8 +44,14 @@ function AndroidBackHandler() {
     () =>
       registerAndroidBackHandler({
         getPathname: () => pathnameRef.current,
-        goBack: () => navigate(-1),
-        goHome: () => navigate('/', { replace: true }),
+        goBack: () => {
+          if (tryExitGuard()) return;
+          navigate(-1);
+        },
+        goHome: () => {
+          if (tryExitGuard()) return;
+          navigate('/', { replace: true });
+        },
       }),
     [navigate],
   );
@@ -55,6 +63,7 @@ export default function App() {
   return (
     <HashRouter>
       <AndroidBackHandler />
+      <OfflineIndicator />
       <Suspense fallback={<RouteFallback />}>
         <Routes>
           <Route path="/" element={<Home />} />

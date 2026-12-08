@@ -5,12 +5,17 @@ import { PegPicture } from '../../components/PegPicture';
 import { SceneTray } from '../../components/SceneTray';
 import { useDisplayScenes } from '../../hooks/useDisplayScenes';
 import {
-  DEFAULT_HOME_ROUTE,
   MAX_PER_SITE,
   PALACE_POINTS,
   type PalacePoint,
   type PalaceSite,
 } from '../../data/palaceStudio';
+import {
+  isCustomPalaceRoute,
+  loadPalaceRoute,
+  resetPalaceRoute,
+  savePalaceRoute,
+} from '../../lib/palaceRoute';
 import {
   imageUrlForPeg,
   loadConfirmedScenes,
@@ -25,9 +30,7 @@ type Placements = Record<string, string[]>; // siteId -> pointIds
 
 export function PalaceStudio() {
   const [phase, setPhase] = useState<Phase>('route');
-  const [sites, setSites] = useState<PalaceSite[]>(() =>
-    DEFAULT_HOME_ROUTE.map((s) => ({ ...s })),
-  );
+  const [sites, setSites] = useState<PalaceSite[]>(() => loadPalaceRoute());
   const [editingId, setEditingId] = useState<string | null>(null);
   const [placements, setPlacements] = useState<Placements>({});
   const [selectedPoint, setSelectedPoint] = useState<string | null>(null);
@@ -58,7 +61,22 @@ export function PalaceStudio() {
   const placedCount = placedIds.size;
 
   const renameSite = (id: string, name: string) => {
-    setSites((prev) => prev.map((s) => (s.id === id ? { ...s, name } : s)));
+    setSites((prev) => {
+      const next = prev.map((s) => (s.id === id ? { ...s, name } : s));
+      if (name.trim()) savePalaceRoute(next);
+      return next;
+    });
+  };
+
+  const commitSiteEdit = () => {
+    setEditingId(null);
+    savePalaceRoute(sites);
+    setSites(loadPalaceRoute());
+  };
+
+  const onResetRoute = () => {
+    setEditingId(null);
+    setSites(resetPalaceRoute());
   };
 
   const placeOnSite = (siteId: string) => {
@@ -126,7 +144,7 @@ export function PalaceStudio() {
 
   const resetAll = () => {
     setPhase('route');
-    setSites(DEFAULT_HOME_ROUTE.map((s) => ({ ...s })));
+    setSites(loadPalaceRoute());
     setPlacements({});
     setSelectedPoint(null);
     setWalkIdx(0);
@@ -138,11 +156,12 @@ export function PalaceStudio() {
   };
 
   if (phase === 'route') {
+    const customized = isCustomPalaceRoute(sites);
     return (
       <StudioShell title="宫殿工作台" step={1} total={4}>
         <div className="card stack">
           <div style={{ fontWeight: 700 }}>选一条熟悉路线 · 家</div>
-          <p className="muted">可点改名，确认后进入放置</p>
+          <p className="muted">点位点可改名，路线会自动保存并在「记忆宫殿」教学中同步使用</p>
           {sites.map((s) => (
             <div key={s.id} className="row" style={{ gap: 8 }}>
               <div
@@ -166,9 +185,9 @@ export function PalaceStudio() {
                   autoFocus
                   value={s.name}
                   onChange={(e) => renameSite(s.id, e.target.value)}
-                  onBlur={() => setEditingId(null)}
+                  onBlur={commitSiteEdit}
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter') setEditingId(null);
+                    if (e.key === 'Enter') commitSiteEdit();
                   }}
                   className="studio-input"
                   style={{
@@ -190,9 +209,26 @@ export function PalaceStudio() {
               )}
             </div>
           ))}
-          <button type="button" className="btn-primary" onClick={() => setPhase('place')}>
+          <button
+            type="button"
+            className="btn-primary"
+            onClick={() => {
+              savePalaceRoute(sites);
+              setPhase('place');
+            }}
+          >
             确认路线，开始放置
           </button>
+          {customized && (
+            <button
+              type="button"
+              className="backup-reset-link"
+              data-testid="palace-reset-route"
+              onClick={onResetRoute}
+            >
+              恢复默认路线
+            </button>
+          )}
         </div>
       </StudioShell>
     );

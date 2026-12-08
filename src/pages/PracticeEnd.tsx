@@ -5,8 +5,10 @@ import { PassageTranscript } from '../components/v2/PassageTranscript';
 import { WrongBookEntry } from '../components/v2/WrongBookEntry';
 import { Chevron } from '../components/v2/V2';
 import type { AnswerRecord, PracticeSummary } from '../types';
-import { getPaperById, LEVEL_LABEL, papersByLevel } from '../data/papers';
+import { getPaperById, LEVEL_LABEL, papersByLevelForAudience } from '../data/papers';
+import { loadAudiencePack } from '../lib/audiencePrefs';
 import { loadPracticedPaperIds, pickNextPracticePaper } from '../lib/practiceProgress';
+import { createVariantSeed, isVariantPaperId } from '../lib/variantPaper';
 import { wrongBookCount } from '../lib/wrongBook';
 import hero1x from '../assets/illustrations/hero-elephant-landscape@1x.webp';
 import hero2x from '../assets/illustrations/hero-elephant-landscape@2x.webp';
@@ -30,7 +32,8 @@ export function PracticeEnd() {
 
   const { summary, records, paperId } = state;
   const paper = getPaperById(paperId);
-  const levelPapers = paper ? papersByLevel(paper.level) : [];
+  const audience = loadAudiencePack();
+  const levelPapers = paper ? papersByLevelForAudience(paper.level, audience) : [];
   const nextPaper = paper
     ? pickNextPracticePaper(levelPapers, paper.id, loadPracticedPaperIds())
     : undefined;
@@ -47,13 +50,25 @@ export function PracticeEnd() {
       ? missedOrWrongAnswers
       : (paper?.questions.map((q) => q.answer).filter(Boolean) ?? []);
 
+  const isVariant = isVariantPaperId(paperId);
+  const nextVariantSeed = createVariantSeed();
   const nextTo =
-    paper && nextPaper
-      ? `/practice?level=${paper.level}&paper=${encodeURIComponent(nextPaper.id)}`
-      : '/practice';
-  const retryTo = paper
-    ? `/practice?level=${paper.level}&paper=${encodeURIComponent(paper.id)}`
-    : '/practice';
+    paper && isVariant
+      ? `/practice?level=${paper.level}&mode=variant&seed=${nextVariantSeed}`
+      : paper && nextPaper
+        ? `/practice?level=${paper.level}&paper=${encodeURIComponent(nextPaper.id)}`
+        : '/practice';
+  const retryTo =
+    paper && isVariant
+      ? `/practice?level=${paper.level}&mode=variant&seed=${paper.id.split('-').pop() ?? nextVariantSeed}`
+      : paper
+        ? `/practice?level=${paper.level}&paper=${encodeURIComponent(paper.id)}`
+        : '/practice';
+  const nextLabel = isVariant
+    ? '再练一道随机变式'
+    : nextPaper && nextPaper.id !== paper?.id
+      ? '练下一套'
+      : '再练一次';
 
   return (
     <Layout title="练习结束">
@@ -122,7 +137,7 @@ export function PracticeEnd() {
       {wrongCount > 0 && <WrongBookEntry count={wrongCount} />}
 
       <Link to={nextTo} className="btn-gradient btn-cta press" data-testid="practice-next-btn">
-        {nextPaper && nextPaper.id !== paper?.id ? '练下一套' : '再练一次'}
+        {nextLabel}
         <Chevron />
       </Link>
       <div className="btn-pair">

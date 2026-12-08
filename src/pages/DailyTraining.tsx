@@ -22,15 +22,18 @@ import {
   type DailyPlan,
 } from '../lib/dailyTraining';
 import { loadPlaybackRate, savePlaybackRate, type PlaybackRate } from '../lib/playbackPrefs';
+import { getAudienceMeta } from '../lib/audiencePrefs';
 
 function RoundSession({
   plan,
   roundIndex,
   onRoundComplete,
+  onActiveChange,
 }: {
   plan: DailyPlan;
   roundIndex: number;
   onRoundComplete: (next: DailyPlan) => void;
+  onActiveChange: (active: boolean) => void;
 }) {
   const round = plan.rounds[roundIndex];
   const paper = useMemo(() => {
@@ -55,6 +58,11 @@ function RoundSession({
   const [wrongBookHint, setWrongBookHint] = useState<string | null>(null);
   const [roundFeedback, setRoundFeedback] = useState<string | null>(null);
   const advanceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    onActiveChange(session.phase !== 'ready');
+    return () => onActiveChange(false);
+  }, [session.phase, onActiveChange]);
 
   useEffect(
     () => () => {
@@ -156,6 +164,7 @@ function RoundSession({
       {session.phase === 'interference' && paper.interference && (
         <InterferenceCard
           prompt={paper.interference.prompt}
+          task={paper.interference}
           value={session.interferenceInput}
           onChange={session.setInterferenceInput}
           onSubmit={session.submitInterference}
@@ -188,6 +197,7 @@ function RoundSession({
 export function DailyTraining() {
   const [plan, setPlan] = useState<DailyPlan>(() => loadOrCreateDailyPlan());
   const [sessionKey, setSessionKey] = useState(0);
+  const [roundActive, setRoundActive] = useState(false);
 
   const doneCount = plan.rounds.filter((r) => r.done).length;
   const activeIndex = plan.completed ? -1 : plan.rounds.findIndex((r) => !r.done);
@@ -215,17 +225,35 @@ export function DailyTraining() {
   };
 
   return (
-    <Layout title="今日训练">
+    <Layout
+      title="今日训练"
+      confirmExit={!isCompleted && roundActive}
+      exitMessage="本轮今日训练尚未完成，离开后当前轮次进度不会保存"
+    >
       <section className="card daily-progress enter" aria-label="今日进度" data-testid="daily-progress">
         <div className="daily-progress-hd">
           <div>
             <div className="daily-progress-t">
               今日进度 <strong>{doneCount}</strong>/{plan.rounds.length}
             </div>
-            <div className="muted">{plan.date} · 约 10～15 分钟 · 不改正式分</div>
+            <div className="muted">
+              {plan.date} · {getAudienceMeta(plan.audience ?? 'general').label} · 不改正式分
+            </div>
           </div>
-          {isCompleted && <span className="daily-done-pill">已完成</span>}
+          {isCompleted ? (
+            <span className="daily-done-pill">已完成</span>
+          ) : plan.tierLabel ? (
+            <span className="daily-tier-pill" data-testid="daily-tier-pill">
+              {plan.tierLabel}
+            </span>
+          ) : null}
         </div>
+
+        {plan.tierNote && (
+          <div className="daily-tier-note" data-testid="daily-tier-note">
+            {plan.tierNote}
+          </div>
+        )}
 
         <div
           className="v2-progress-track"
@@ -291,6 +319,7 @@ export function DailyTraining() {
           plan={plan}
           roundIndex={activeIndex}
           onRoundComplete={onRoundComplete}
+          onActiveChange={setRoundActive}
         />
       )}
     </Layout>

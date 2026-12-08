@@ -23,7 +23,10 @@ import {
   countByCategory,
   feedbackCopy,
   groupByCategory,
+  isReadyToMasterToday,
   loadResolvedWrongBook,
+  localDayKey,
+  readyToMasterCount,
   recordQuestionResult,
   replayCardPlayedOnce,
   wrongBookCount,
@@ -66,9 +69,11 @@ export function WrongBook() {
 }
 
 function WrongBookList() {
-  const entries = useMemo(() => loadResolvedWrongBook(), []);
-  const groups = groupByCategory(entries);
+  const today = localDayKey();
+  const entries = loadResolvedWrongBook();
+  const groups = groupByCategory(entries, today);
   const counts = countByCategory(entries);
+  const readyCount = readyToMasterCount(entries, today);
 
   return (
     <Layout bare>
@@ -98,6 +103,11 @@ function WrongBookList() {
                 <strong>{entries.length}</strong>
                 <span>题</span>
               </div>
+              {readyCount > 0 && (
+                <div className="wb-ready-banner" data-testid="wb-ready-banner">
+                  今天有 <b>{readyCount}</b> 题答对即可移出
+                </div>
+              )}
             </div>
           </section>
 
@@ -126,16 +136,26 @@ function WrongBookList() {
                   <Chevron />
                 </Link>
               </div>
-              {g.entries.map((e) => (
-                <Link key={e.item.questionId} to={`/wrongbook?q=${encodeURIComponent(e.item.questionId)}`} className="card wb-item press">
-                  <span className="wb-item-body">
-                    <span className="wb-meta">{e.paper.title} · {SOURCE_LABEL[e.item.source]}</span>
-                    <span className="wb-stem">{e.question.prompt}</span>
-                    <Progress n={e.item.streak} />
-                  </span>
-                  <span className="wb-chev" aria-hidden="true"><Chevron /></span>
-                </Link>
-              ))}
+              {g.entries.map((e) => {
+                const ready = isReadyToMasterToday(e.item, today);
+                return (
+                  <Link key={e.item.questionId} to={`/wrongbook?q=${encodeURIComponent(e.item.questionId)}`} className="card wb-item press">
+                    <span className="wb-item-body">
+                      <span className="wb-meta">{e.paper.title} · {SOURCE_LABEL[e.item.source]}</span>
+                      <span className="wb-stem">{e.question.prompt}</span>
+                      <span className="wb-prog-row">
+                        <Progress n={e.item.streak} />
+                        {ready && (
+                          <span className="wb-ready-tag" data-testid="wb-ready-tag">
+                            今日可移出
+                          </span>
+                        )}
+                      </span>
+                    </span>
+                    <span className="wb-chev" aria-hidden="true"><Chevron /></span>
+                  </Link>
+                );
+              })}
             </section>
           ))}
           <Link to="/" className="btn-secondary" style={{ marginTop: 6 }}>返回首页</Link>

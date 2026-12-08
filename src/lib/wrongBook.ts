@@ -1,5 +1,6 @@
 import type { AnswerRecord, Paper, Question, QuestionCategory } from '../types';
-import { PAPERS } from '../data/papers';
+import { ALL_PAPERS } from '../data/papers';
+import { findVariantQuestion } from './variantPaper';
 
 /**
  * 错题本 (#16): wrong answers in 今日训练 / 练听力 / 测听力 are collected per question id.
@@ -199,12 +200,12 @@ export interface ResolvedWrongItem {
 
 const QUESTION_INDEX: Map<string, { paper: Paper; question: Question }> = (() => {
   const m = new Map<string, { paper: Paper; question: Question }>();
-  for (const paper of PAPERS) for (const question of paper.questions) if (!m.has(question.id)) m.set(question.id, { paper, question });
+  for (const paper of ALL_PAPERS) for (const question of paper.questions) if (!m.has(question.id)) m.set(question.id, { paper, question });
   return m;
 })();
 
 export function findQuestion(questionId: string): { paper: Paper; question: Question } | undefined {
-  return QUESTION_INDEX.get(questionId);
+  return QUESTION_INDEX.get(questionId) ?? findVariantQuestion(questionId);
 }
 
 /** Items whose question still exists in the bank, newest wrong answer first. */
@@ -226,11 +227,42 @@ export interface WrongGroup {
   entries: ResolvedWrongItem[];
 }
 
-/** Five fixed categories in display order; empty categories are omitted. */
-export function groupByCategory(entries: readonly ResolvedWrongItem[]): WrongGroup[] {
+/** True when an item already has 1 correct day and can be mastered by answering right today. */
+export function isReadyToMasterToday(item: WrongItem, today: string = localDayKey()): boolean {
+  return item.streak >= MASTER_STREAK - 1 && item.lastCorrectDay !== today;
+}
+
+export function readyToMasterCount(
+  entries: readonly ResolvedWrongItem[],
+  today: string = localDayKey(),
+): number {
+  return entries.filter((e) => isReadyToMasterToday(e.item, today)).length;
+}
+
+/** Put items ready to master today first, preserving newest-wrong-first within each tier. */
+export function sortWrongEntriesForReview(
+  entries: readonly ResolvedWrongItem[],
+  today: string = localDayKey(),
+): ResolvedWrongItem[] {
+  return [...entries].sort((a, b) => {
+    const ar = isReadyToMasterToday(a.item, today) ? 1 : 0;
+    const br = isReadyToMasterToday(b.item, today) ? 1 : 0;
+    if (ar !== br) return br - ar;
+    return b.item.lastWrongAt - a.item.lastWrongAt;
+  });
+}
+
+/** Five fixed categories in display order; empty categories are omitted. Ready-to-master items float first. */
+export function groupByCategory(
+  entries: readonly ResolvedWrongItem[],
+  today: string = localDayKey(),
+): WrongGroup[] {
   return WRONG_BOOK_CATEGORIES.map((category) => ({
     category,
-    entries: entries.filter((e) => e.item.category === category),
+    entries: sortWrongEntriesForReview(
+      entries.filter((e) => e.item.category === category),
+      today,
+    ),
   })).filter((g) => g.entries.length > 0);
 }
 

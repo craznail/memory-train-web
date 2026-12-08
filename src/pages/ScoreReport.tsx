@@ -5,9 +5,9 @@ import { Chevron } from '../components/v2/V2';
 import { WrongBookEntry } from '../components/v2/WrongBookEntry';
 import { RecordsEntry } from '../components/v2/RecordsEntry';
 import { entryState, loadRecords } from '../lib/records';
-import { localDayKey } from '../lib/wrongBook';
-import { wrongBookCount } from '../lib/wrongBook';
+import { countByCategory, loadResolvedWrongBook, localDayKey } from '../lib/wrongBook';
 import { loadScoreHistory, formatScoreDate } from '../lib/storage';
+import { buildProgressSummary } from '../lib/progressSummary';
 import hero1x from '../assets/illustrations/hero-elephant-landscape@1x.webp';
 import hero2x from '../assets/illustrations/hero-elephant-landscape@2x.webp';
 import empty1x from '../assets/illustrations/elephant-empty@1x.webp';
@@ -15,8 +15,11 @@ import empty2x from '../assets/illustrations/elephant-empty@2x.webp';
 
 export function ScoreReport() {
   const { latest, history } = loadScoreHistory();
-  const wrongCount = wrongBookCount();
+  const wrongItems = loadResolvedWrongBook();
+  const wrongCount = wrongItems.length;
+  const wrongCounts = countByCategory(wrongItems);
   const recordsEntry = entryState(loadRecords(), history, localDayKey());
+  const progressSummary = buildProgressSummary(history);
 
   return (
     <Layout title="能力报告">
@@ -70,11 +73,22 @@ export function ScoreReport() {
             </div>
           </section>
 
+          {progressSummary && (
+            <section
+              className={`card progress-summary-card${progressSummary.delta > 0 ? ' is-up' : ''}`}
+              aria-label="进步总结"
+              data-testid="progress-summary"
+            >
+              <div className="progress-summary-h">{progressSummary.headline}</div>
+              <p className="progress-summary-d">{progressSummary.detail}</p>
+            </section>
+          )}
+
           {latest.categoryStats && latest.categoryStats.length > 0 ? (
             <>
               <CategoryBars stats={latest.categoryStats} />
               <HistoryLine history={history} />
-              <WeakCards stats={latest.categoryStats} />
+              <WeakCards stats={latest.categoryStats} wrongCounts={wrongCounts} />
             </>
           ) : (
             <>

@@ -10,6 +10,7 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
+dev-dist
 *.local
 
 # Non-npm lockfiles (project standardizes on npm + package-lock.json)

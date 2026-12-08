@@ -343,7 +343,7 @@ export const BANK_PAPERS: Paper[] = [
       { label: '数字', text: '一瓶水、两样零食' },
     ],
     withInterference: true,
-    interference: { prompt: '请心算：5 + 8 = ?', answer: 13 },
+    interference: { kind: 'math', prompt: '请心算：12 - 5 + 4 = ?', answer: 11 },
     questions: [
       {
         id: 'm1-q1',
@@ -398,7 +398,7 @@ export const BANK_PAPERS: Paper[] = [
       { label: '数字', text: '四十五元' },
     ],
     withInterference: true,
-    interference: { prompt: '请心算：12 - 4 = ?', answer: 8 },
+    interference: { kind: 'reverse', prompt: '请倒序输入数字：3 8 5', answer: '583' },
     questions: [
       {
         id: 'm2-q1',
@@ -453,7 +453,7 @@ export const BANK_PAPERS: Paper[] = [
       { label: '数字', text: '一颗蛀牙、每天两次' },
     ],
     withInterference: true,
-    interference: { prompt: '请心算：7 + 6 = ?', answer: 13 },
+    interference: { kind: 'parity', prompt: '请判断奇偶：27 是奇数还是偶数？', answer: '奇数', choices: ['奇数', '偶数'] },
     questions: [
       {
         id: 'm3-q1',
@@ -508,7 +508,7 @@ export const BANK_PAPERS: Paper[] = [
       { label: '数字', text: '三面小彩旗、八百米' },
     ],
     withInterference: true,
-    interference: { prompt: '请心算：15 - 7 = ?', answer: 8 },
+    interference: { kind: 'math', prompt: '请心算：18 - 7 + 5 = ?', answer: 16 },
     questions: [
       {
         id: 'h1-q1',
@@ -563,7 +563,7 @@ export const BANK_PAPERS: Paper[] = [
       { label: '数字', text: '两本作业、一顶帽子、一个水杯' },
     ],
     withInterference: true,
-    interference: { prompt: '请心算：9 + 9 = ?', answer: 18 },
+    interference: { kind: 'reverse', prompt: '请倒序输入数字：6 1 9', answer: '916' },
     questions: [
       {
         id: 'h2-q1',
@@ -618,7 +618,7 @@ export const BANK_PAPERS: Paper[] = [
       { label: '数字', text: '六扇窗、四捆报纸、十二元' },
     ],
     withInterference: true,
-    interference: { prompt: '请心算：14 - 6 = ?', answer: 8 },
+    interference: { kind: 'parity', prompt: '请判断奇偶：42 是奇数还是偶数？', answer: '偶数', choices: ['奇数', '偶数'] },
     questions: [
       {
         id: 'h3-q1',
@@ -673,7 +673,7 @@ export const BANK_PAPERS: Paper[] = [
       { label: '数字', text: '四把折叠椅、两瓶饮用水' },
     ],
     withInterference: true,
-    interference: { prompt: '请心算：16 - 9 = ?', answer: 7 },
+    interference: { kind: 'math', prompt: '请心算：3 × 4 + 6 = ?', answer: 18 },
     questions: [
       { id: 'h4-q1', prompt: '音乐会最后定在什么时候举行？', answer: '周日下午两点', choices: ['周六晚上', '周日上午', '周日下午两点', '周日四点'], category: '时间' },
       { id: 'h4-q2', prompt: '谁负责报幕？', answer: '林林', choices: ['琳琳', '林林', '周老师', '林林和琳琳'], category: '人物' },
@@ -698,7 +698,7 @@ export const BANK_PAPERS: Paper[] = [
       { label: '数字', text: '五道问答题、二十五元餐费' },
     ],
     withInterference: true,
-    interference: { prompt: '请心算：8 + 7 = ?', answer: 15 },
+    interference: { kind: 'reverse', prompt: '请倒序输入数字：4 7 2', answer: '274' },
     questions: [
       { id: 'h5-q1', prompt: '最后改在几点集合？', answer: '八点五十', choices: ['八点十分', '九点', '八点五十', '十一点四十'], category: '时间' },
       { id: 'h5-q2', prompt: '谁负责清点人数？', answer: '赵凯', choices: ['王老师', '赵凯', '赵开', '赵凯和赵开'], category: '人物' },
@@ -723,7 +723,7 @@ export const BANK_PAPERS: Paper[] = [
       { label: '数字', text: '两盒常用药、六十瓶矿泉水' },
     ],
     withInterference: true,
-    interference: { prompt: '请心算：13 - 5 = ?', answer: 8 },
+    interference: { kind: 'parity', prompt: '请判断奇偶：59 是奇数还是偶数？', answer: '奇数', choices: ['奇数', '偶数'] },
     questions: [
       { id: 'h6-q1', prompt: '义诊改到了什么时候？', answer: '周日上午九点', choices: ['周六上午九点', '周日上午九点', '周日十一点半', '周日下午'], category: '时间' },
       { id: 'h6-q2', prompt: '张爷爷要带谁去查视力？', answer: '张宁', choices: ['陈医生', '陈护士', '张宁', '张爷爷'], category: '人物' },

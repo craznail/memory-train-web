@@ -1,5 +1,13 @@
 import { assetUrl } from '../lib/assetUrl';
+import type { AudiencePack } from '../lib/audiencePrefs';
+import { parseVariantPaperId } from '../lib/variantPaper';
 import type { Paper, PaperLevel } from '../types';
+import {
+  ADULT_PAPERS,
+  ALL_AUDIENCE_PAPERS,
+  KIDS_PAPERS,
+  STUDENT_PAPERS,
+} from './audiencePapers';
 import { BANK_PAPERS } from './paperBank';
 
 /** 2–3 parallel fixed papers: same structure/difficulty, different content */
@@ -171,10 +179,13 @@ const CORE_PAPERS: Paper[] = [
   },
 ];
 
-/** All papers (core A/B/C + graded bank) */
+/** All default papers (core A/B/C + graded bank) */
 export const PAPERS: Paper[] = [...CORE_PAPERS, ...BANK_PAPERS];
 
-/** Formal 测听力 uses ONLY medium papers so scores stay comparable */
+/** Every built-in paper across default + audience-specific packs (for ID & WrongBook lookup). */
+export const ALL_PAPERS: Paper[] = [...PAPERS, ...ALL_AUDIENCE_PAPERS];
+
+/** Formal 测听力 default pool uses ONLY medium papers so scores stay comparable */
 export const TEST_PAPERS: Paper[] = PAPERS.filter((p) => p.level === 'medium');
 
 export const LEVEL_LABEL: Record<PaperLevel, string> = {
@@ -183,25 +194,42 @@ export const LEVEL_LABEL: Record<PaperLevel, string> = {
   hard: '高级',
 };
 
+export function papersForAudience(pack: AudiencePack = 'general'): Paper[] {
+  if (pack === 'kids') return KIDS_PAPERS;
+  if (pack === 'student') return STUDENT_PAPERS;
+  if (pack === 'adult') return ADULT_PAPERS;
+  return PAPERS;
+}
+
 export function papersByLevel(level: PaperLevel): Paper[] {
   return PAPERS.filter((p) => p.level === level);
 }
 
+export function papersByLevelForAudience(level: PaperLevel, pack: AudiencePack = 'general'): Paper[] {
+  return papersForAudience(pack).filter((p) => p.level === level);
+}
+
+export function testPapersForAudience(pack: AudiencePack = 'general'): Paper[] {
+  return papersForAudience(pack).filter((p) => p.level === 'medium');
+}
+
 export function getPaperById(id: string): Paper | undefined {
-  return PAPERS.find((p) => p.id === id);
+  return ALL_PAPERS.find((p) => p.id === id) ?? parseVariantPaperId(id);
 }
 
 /** Pick a paper for practice: by id, else random within level (default all) */
-export function pickPaper(preferId?: string, level?: PaperLevel): Paper {
+export function pickPaper(preferId?: string, level?: PaperLevel, pack: AudiencePack = 'general'): Paper {
   if (preferId) {
     const found = getPaperById(preferId);
     if (found) return found;
   }
-  const pool = level ? papersByLevel(level) : PAPERS;
+  const source = papersForAudience(pack);
+  const pool = level ? source.filter((p) => p.level === level) : source;
   return pool[Math.floor(Math.random() * pool.length)];
 }
 
 /** Formal test paper by index — medium only */
-export function pickPaperByIndex(index: number): Paper {
-  return TEST_PAPERS[index % TEST_PAPERS.length];
+export function pickPaperByIndex(index: number, pack: AudiencePack = 'general'): Paper {
+  const pool = testPapersForAudience(pack);
+  return pool[index % pool.length];
 }
