@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useRef, useState, type KeyboardEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { Layout } from '../components/Layout';
 import { loadScoreHistory } from '../lib/storage';
@@ -285,13 +285,13 @@ function EmptyState() {
 
 export function Records() {
   const today = localDayKey();
-  const state = useMemo(() => loadRecords(today), [today]);
-  const { history } = useMemo(() => loadScoreHistory(), []);
+  const state = loadRecords(today);
+  const { history } = loadScoreHistory();
   const empty = isEmptyRecords(state, history);
   const entry = entryState(state, history, today);
   const streak = computeStreak(state, today);
   const days = recentDays(state, today);
-  const rows = useMemo(() => buildDayRows(state, history, today), [state, history, today]);
+  const rows = buildDayRows(state, history, today);
   const hasNone = days.some((d) => d.none);
 
   return (

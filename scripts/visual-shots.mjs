@@ -30,7 +30,7 @@ const server = http.createServer((req, res) => {
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const APP = `http://127.0.0.1:${server.address().port}`;
 
-const today = (() => { const d = new Date('2026-10-09T15:00:00+08:00'); return '2026-10-09'; })();
+const today = '2026-10-09';
 const SCORE = { overall: 72, auditory: 75, antiInterference: 68, weakPoints: [], date: '2026-10-08T12:00:00.000Z', paperId: 'p1' };
 const SEED = {
   'memory-train-score-history': JSON.stringify({ latest: SCORE, history: [SCORE] }),

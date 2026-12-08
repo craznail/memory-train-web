@@ -104,6 +104,17 @@ export function idbSceneStore(): SceneBlobStore | null {
   };
 }
 
+/** Clear all cached scene blobs from IndexedDB (best-effort, never throws). */
+export async function clearSceneImageCache(): Promise<void> {
+  if (typeof indexedDB === 'undefined') return;
+  try {
+    const db = await openSceneDb();
+    await idbRequest(db.transaction(SCENE_DB_STORE, 'readwrite').objectStore(SCENE_DB_STORE).clear());
+  } catch {
+    /* best-effort cleanup */
+  }
+}
+
 /** Scale (w, h) so the longest edge is ≤ max; never upscales. */
 export function fitWithin(w: number, h: number, max: number = SCENE_IMAGE_MAX_EDGE) {
   if (w <= 0 || h <= 0) return { width: 0, height: 0 };

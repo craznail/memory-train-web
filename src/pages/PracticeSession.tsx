@@ -15,6 +15,12 @@ import { useListenSession } from '../hooks/useListenSession';
 import { gradeAnswers, summarizePractice, isAnswerCorrect } from '../lib/scoring';
 import { recordQuestionResult } from '../lib/wrongBook';
 import { recordPracticeSet } from '../lib/records';
+import { loadPlaybackRate, savePlaybackRate, type PlaybackRate } from '../lib/playbackPrefs';
+import {
+  loadPracticedPaperIds,
+  markPaperPracticed,
+  pickFirstUnpracticed,
+} from '../lib/practiceProgress';
 
 const LEVELS: PaperLevel[] = ['easy', 'medium', 'hard'];
 
@@ -56,14 +62,26 @@ function PracticeRun({
 }) {
   const navigate = useNavigate();
   const papers = useMemo(() => papersByLevel(level), [level]);
+  const practicedIds = useMemo(() => loadPracticedPaperIds(), []);
+  const practicedSet = useMemo(() => new Set(practicedIds), [practicedIds]);
   const paper = useMemo(() => {
     if (paperId) {
       const found = papers.find((p) => p.id === paperId);
       if (found) return found;
     }
-    return papers[0] ?? pickPaper(undefined, level);
-  }, [papers, paperId, level]);
-  const session = useListenSession({ paper, mode: 'practice', enableInterference: paper.withInterference });
+    return pickFirstUnpracticed(papers, practicedIds) ?? papers[0] ?? pickPaper(undefined, level);
+  }, [papers, paperId, practicedIds, level]);
+  const [playbackRate, setPlaybackRate] = useState<PlaybackRate>(() => loadPlaybackRate());
+  const onPlaybackRateChange = (rate: PlaybackRate) => {
+    setPlaybackRate(rate);
+    savePlaybackRate(rate);
+  };
+  const session = useListenSession({
+    paper,
+    mode: 'practice',
+    enableInterference: paper.withInterference,
+    playbackRate,
+  });
   const [feedbackMode, setFeedbackMode] = useState(false);
 
   /** Difficulty is chosen before listening; locked (grey) once playback starts. */
@@ -79,6 +97,7 @@ function PracticeRun({
     const summary = summarizePractice(records);
     // 学习记录 (#18): only a fully finished set is counted.
     recordPracticeSet(records);
+    markPaperPracticed(paper.id);
     navigate('/practice/end', {
       state: { summary, paperId: paper.id, records },
       replace: true,
@@ -134,19 +153,28 @@ function PracticeRun({
         <div className="muted">练习材料（不计分） · {LEVEL_LABEL[paper.level]}</div>
         <div style={{ fontWeight: 700 }}>{paper.title}</div>
         <div className="paper-chips" role="radiogroup" aria-label="选择试卷" data-testid="paper-chips">
-          {papers.map((p, i) => (
-            <button
-              key={p.id}
-              type="button"
-              role="radio"
-              aria-checked={p.id === paper.id}
-              className={p.id === paper.id ? 'paper-chip is-active' : 'paper-chip'}
-              disabled={locked}
-              onClick={() => onPaper(p.id)}
-            >
-              第 {i + 1} 套
-            </button>
-          ))}
+          {papers.map((p, i) => {
+            const done = practicedSet.has(p.id);
+            const active = p.id === paper.id;
+            return (
+              <button
+                key={p.id}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                className={`paper-chip${active ? ' is-active' : ''}${done ? ' is-done' : ''}`}
+                disabled={locked}
+                onClick={() => onPaper(p.id)}
+              >
+                第 {i + 1} 套
+                {done && (
+                  <span className="paper-chip-done" aria-label="已练">
+                    ✓
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -155,6 +183,9 @@ function PracticeRun({
           phase={session.phase === 'playing' ? 'playing' : session.phase}
           playedOnce={session.playedOnce}
           playStatus={session.playStatus}
+          progress={session.playProgress}
+          playbackRate={playbackRate}
+          onPlaybackRateChange={onPlaybackRateChange}
           onPlay={() => session.startPlay(false)}
           onReplay={session.listenAgain}
           replaying={session.listeningAgain}

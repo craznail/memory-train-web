@@ -86,7 +86,6 @@ assert.match(await page.locator('body').innerText(), /第 1 套 · 运动会/);
 await shot('A3-practice-hard');
 
 await go('/report');
-const entry = page.locator('[data-testid="records-entry"], .records-entry, body');
 await page.waitForTimeout(200);
 const reportText = await page.locator('body').innerText();
 assert.match(reportText, /完成今日训练（3 轮）/);

@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Layout } from '../components/Layout';
 import { PlayCard, ProgressBar, ChoiceList, Chevron } from '../components/v2/V2';
 import { CategoryIcon } from '../components/v2/ReportParts';
+import { PassageTranscript } from '../components/v2/PassageTranscript';
 import hero1x from '../assets/illustrations/hero-elephant-landscape@1x.webp';
 import hero2x from '../assets/illustrations/hero-elephant-landscape@2x.webp';
 import empty1x from '../assets/illustrations/elephant-empty@1x.webp';
@@ -15,21 +16,23 @@ import { isAnswerCorrect } from '../lib/scoring';
 import { recordReviewAnswer } from '../lib/records';
 import { playPassage, stopPlayback, type PlayStatus } from '../lib/audio';
 import { estimateDurationMs } from '../lib/coach';
+import { loadPlaybackRate, savePlaybackRate, type PlaybackRate } from '../lib/playbackPrefs';
 import {
   MASTER_STREAK,
   WRONG_BOOK_CATEGORIES,
   countByCategory,
+  feedbackCopy,
   groupByCategory,
   loadResolvedWrongBook,
   recordQuestionResult,
+  replayCardPlayedOnce,
   wrongBookCount,
-  type AnswerEvent,
   type AnswerOutcome,
   type ResolvedWrongItem,
 } from '../lib/wrongBook';
 import type { QuestionCategory } from '../types';
 
-const SOURCE_LABEL = { practice: '练听力', test: '测听力' } as const;
+const SOURCE_LABEL = { practice: '练听力', test: '测听力', daily: '今日训练' } as const;
 
 function BackLink({ to, children }: { to: string; children: string }) {
   return (
@@ -79,7 +82,7 @@ function WrongBookList() {
           <div className="card report-empty wb-empty enter" data-testid="wrongbook-empty">
             <img src={empty1x} srcSet={`${empty1x} 1x, ${empty2x} 2x`} width={180} height={150} alt="" aria-hidden="true" />
             <div className="serif report-empty-t">还没有错题，继续保持</div>
-            <p className="muted report-empty-s">练听力和测听力里答错的题会自动收进来。<br />在不同的两天连续答对 2 次就移出。</p>
+            <p className="muted report-empty-s">今日训练、练听力和测听力里答错的题会自动收进来。<br />在不同的两天连续答对 2 次就移出。</p>
             <Link to="/practice" className="btn-gradient press">去练听力</Link>
           </div>
           <Link to="/" className="btn-secondary">返回首页</Link>
@@ -183,27 +186,32 @@ function Replay({ cat, qid }: { cat: QuestionCategory | null; qid: string | null
   );
 }
 
-function usePassagePlayer(text: string, audioUrl: string | undefined) {
+function usePassagePlayer(text: string, audioUrl: string | undefined, playbackRate: PlaybackRate) {
   const [playedOnce, setPlayedOnce] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [status, setStatus] = useState<PlayStatus>('idle');
+  const [progress, setProgress] = useState(0);
   useEffect(() => () => stopPlayback(), []);
   const play = () => {
     if (playing) return;
     setPlaying(true);
     setStatus('loading');
+    setProgress(0);
     playPassage({
       text,
       audioUrl,
       estimatedDurationMs: estimateDurationMs(text),
+      playbackRate,
       onStatus: setStatus,
+      onProgress: setProgress,
       onEnd: () => {
+        setProgress(1);
         setPlaying(false);
         setPlayedOnce(true);
       },
     });
   };
-  return { playedOnce, playing, status, play };
+  return { playedOnce, playing, status, progress, play };
 }
 
 interface Result {
@@ -228,7 +236,12 @@ function ReplayQuestion({
   const { item, paper, question: q } = entry;
   const [value, setValue] = useState('');
   const [result, setResult] = useState<Result | null>(null);
-  const player = usePassagePlayer(paper.passage, paper.audioUrl);
+  const [playbackRate, setPlaybackRate] = useState<PlaybackRate>(() => loadPlaybackRate());
+  const onPlaybackRateChange = (rate: PlaybackRate) => {
+    setPlaybackRate(rate);
+    savePlaybackRate(rate);
+  };
+  const player = usePassagePlayer(paper.passage, paper.audioUrl, playbackRate);
   const statusRef = useRef<HTMLDivElement>(null);
 
   const submit = () => {
@@ -268,6 +281,9 @@ function ReplayQuestion({
         phase={player.playing ? 'playing' : 'answering'}
         playedOnce={replayCardPlayedOnce(player.playedOnce, !!result)}
         playStatus={player.status}
+        progress={player.progress}
+        playbackRate={playbackRate}
+        onPlaybackRateChange={onPlaybackRateChange}
         onPlay={player.play}
         onReplay={player.play}
         replaying={player.playing}
@@ -324,6 +340,7 @@ function ReplayQuestion({
               已移出错题本，还剩 {result.remaining} 题
             </div>
           )}
+          <PassageTranscript passage={paper.passage} highlights={[q.answer]} label="核对听力原文" />
           <button type="button" className="btn-gradient btn-cta press" onClick={onNext}>
             {isLast ? '完成' : '下一题'}
             {!isLast && <Chevron />}
@@ -337,24 +354,4 @@ function ReplayQuestion({
       )}
     </Layout>
   );
-}
-
-
-/** After submit, keep the play card in the played / 再听一遍 state (even if audio was never started). */
-export function replayCardPlayedOnce(playedOnce: boolean, submitted: boolean): boolean {
-  return playedOnce || submitted;
-}
-
-/** Replay feedback copy for one outcome (kept pure so it can be tested). */
-export function feedbackCopy(event: AnswerEvent, correct: boolean, answer: string): { title: string; sub: string } {
-  if (!correct) return { title: `答错了，正确答案是「${answer}」`, sub: '需连续答对 2 次，明天从 0/2 再来' };
-  switch (event) {
-    case 'mastered':
-      return { title: '连续答对 2 次！', sub: '这道题掌握了' };
-    case 'counted':
-    case 'duplicate-today':
-      return { title: '答对了！', sub: '已答对 1 次，明天再来一次' };
-    default:
-      return { title: '答对了！', sub: '' };
-  }
 }

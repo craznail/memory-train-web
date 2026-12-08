@@ -1,22 +1,33 @@
-import { useEffect, useRef } from 'react';
+import { Suspense, lazy, useEffect, useRef } from 'react';
 import { HashRouter, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
 import { Home } from './pages/Home';
-import { TestSession } from './pages/TestSession';
-import { TestResult } from './pages/TestResult';
-import { TeachSession } from './pages/TeachSession';
-import { MethodsList } from './pages/MethodsList';
-import { PracticeSession } from './pages/PracticeSession';
-import { PracticeEnd } from './pages/PracticeEnd';
-import { DailyTraining } from './pages/DailyTraining';
-import { ScoreReport } from './pages/ScoreReport';
-import { ImageryStudio } from './pages/studio/ImageryStudio';
-import { EncodingStudio } from './pages/studio/EncodingStudio';
-import { AssociationStudio } from './pages/studio/AssociationStudio';
-import { PalaceStudio } from './pages/studio/PalaceStudio';
-import { WrongBook } from './pages/WrongBook';
-import { Records } from './pages/Records';
-import { Settings } from './pages/Settings';
 import { registerAndroidBackHandler } from './lib/native';
+
+const Settings = lazy(() => import('./pages/Settings').then((m) => ({ default: m.Settings })));
+const ScoreReport = lazy(() => import('./pages/ScoreReport').then((m) => ({ default: m.ScoreReport })));
+const WrongBook = lazy(() => import('./pages/WrongBook').then((m) => ({ default: m.WrongBook })));
+const Records = lazy(() => import('./pages/Records').then((m) => ({ default: m.Records })));
+const DailyTraining = lazy(() => import('./pages/DailyTraining').then((m) => ({ default: m.DailyTraining })));
+const TestSession = lazy(() => import('./pages/TestSession').then((m) => ({ default: m.TestSession })));
+const TestResult = lazy(() => import('./pages/TestResult').then((m) => ({ default: m.TestResult })));
+const MethodsList = lazy(() => import('./pages/MethodsList').then((m) => ({ default: m.MethodsList })));
+const ImageryStudio = lazy(() => import('./pages/studio/ImageryStudio').then((m) => ({ default: m.ImageryStudio })));
+const EncodingStudio = lazy(() => import('./pages/studio/EncodingStudio').then((m) => ({ default: m.EncodingStudio })));
+const AssociationStudio = lazy(() => import('./pages/studio/AssociationStudio').then((m) => ({ default: m.AssociationStudio })));
+const PalaceStudio = lazy(() => import('./pages/studio/PalaceStudio').then((m) => ({ default: m.PalaceStudio })));
+const TeachSession = lazy(() => import('./pages/TeachSession').then((m) => ({ default: m.TeachSession })));
+const PracticeSession = lazy(() => import('./pages/PracticeSession').then((m) => ({ default: m.PracticeSession })));
+const PracticeEnd = lazy(() => import('./pages/PracticeEnd').then((m) => ({ default: m.PracticeEnd })));
+
+function RouteFallback() {
+  return (
+    <div className="app-shell">
+      <div className="card muted" style={{ textAlign: 'center', padding: 24 }}>
+        加载中…
+      </div>
+    </div>
+  );
+}
 
 function AndroidBackHandler() {
   const location = useLocation();
@@ -44,25 +55,27 @@ export default function App() {
   return (
     <HashRouter>
       <AndroidBackHandler />
-      <Routes>
-        <Route path="/" element={<Home />} />
-        <Route path="/settings" element={<Settings />} />
-        <Route path="/report" element={<ScoreReport />} />
-        <Route path="/wrongbook" element={<WrongBook />} />
-        <Route path="/records" element={<Records />} />
-        <Route path="/daily" element={<DailyTraining />} />
-        <Route path="/test" element={<TestSession />} />
-        <Route path="/test/result" element={<TestResult />} />
-        <Route path="/methods" element={<MethodsList />} />
-        <Route path="/studio/imagery" element={<ImageryStudio />} />
-        <Route path="/studio/encoding" element={<EncodingStudio />} />
-        <Route path="/studio/association" element={<AssociationStudio />} />
-        <Route path="/studio/palace" element={<PalaceStudio />} />
-        <Route path="/teach" element={<TeachSession />} />
-        <Route path="/teach/:methodId" element={<TeachSession />} />
-        <Route path="/practice" element={<PracticeSession />} />
-        <Route path="/practice/end" element={<PracticeEnd />} />
-      </Routes>
+      <Suspense fallback={<RouteFallback />}>
+        <Routes>
+          <Route path="/" element={<Home />} />
+          <Route path="/settings" element={<Settings />} />
+          <Route path="/report" element={<ScoreReport />} />
+          <Route path="/wrongbook" element={<WrongBook />} />
+          <Route path="/records" element={<Records />} />
+          <Route path="/daily" element={<DailyTraining />} />
+          <Route path="/test" element={<TestSession />} />
+          <Route path="/test/result" element={<TestResult />} />
+          <Route path="/methods" element={<MethodsList />} />
+          <Route path="/studio/imagery" element={<ImageryStudio />} />
+          <Route path="/studio/encoding" element={<EncodingStudio />} />
+          <Route path="/studio/association" element={<AssociationStudio />} />
+          <Route path="/studio/palace" element={<PalaceStudio />} />
+          <Route path="/teach" element={<TeachSession />} />
+          <Route path="/teach/:methodId" element={<TeachSession />} />
+          <Route path="/practice" element={<PracticeSession />} />
+          <Route path="/practice/end" element={<PracticeEnd />} />
+        </Routes>
+      </Suspense>
     </HashRouter>
   );
 }

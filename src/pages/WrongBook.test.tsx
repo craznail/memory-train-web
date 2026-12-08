@@ -24,7 +24,8 @@ function installStorage(initial: Record<string, string> = {}) {
 
 const { PAPERS } = await import('../data/papers');
 const W = await import('../lib/wrongBook');
-const { WrongBook, feedbackCopy, replayCardPlayedOnce } = await import('./WrongBook');
+const { feedbackCopy, replayCardPlayedOnce } = W;
+const { WrongBook } = await import('./WrongBook');
 const { Home } = await import('./Home');
 const { ScoreReport } = await import('./ScoreReport');
 const { WrongBookEntry } = await import('../components/v2/WrongBookEntry');

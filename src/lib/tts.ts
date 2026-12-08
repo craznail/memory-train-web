@@ -31,6 +31,7 @@ function pickChineseVoice(): SpeechSynthesisVoice | null {
 export function speak(
   text: string,
   opts?: {
+    rate?: number;
     onEnd?: () => void;
     onError?: (reason?: string) => void;
     /** Delay before auto-advancing when TTS is unavailable/fails so the fallback hint stays visible. */
@@ -40,6 +41,10 @@ export function speak(
   clearFallbackTimer();
   const speakId = ++activeSpeakId;
   const delayMs = opts?.unavailableDelayMs ?? 1200;
+  const speedMul =
+    typeof opts?.rate === 'number' && Number.isFinite(opts.rate)
+      ? Math.min(2, Math.max(0.5, opts.rate))
+      : 1;
 
   const scheduleFallbackEnd = (reason: string) => {
     opts?.onError?.(reason);
@@ -59,7 +64,7 @@ export function speak(
   window.speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text);
   u.lang = 'zh-CN';
-  u.rate = 0.95;
+  u.rate = Number((0.95 * speedMul).toFixed(2));
   u.pitch = 1;
   const voice = pickChineseVoice();
   if (voice) u.voice = voice;

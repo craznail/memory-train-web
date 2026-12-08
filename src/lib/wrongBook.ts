@@ -2,7 +2,7 @@ import type { AnswerRecord, Paper, Question, QuestionCategory } from '../types';
 import { PAPERS } from '../data/papers';
 
 /**
- * 错题本 (#16): wrong answers in 练听力 / 测听力 are collected per question id.
+ * 错题本 (#16): wrong answers in 今日训练 / 练听力 / 测听力 are collected per question id.
  * A question leaves the book after MASTER_STREAK *consecutive* correct answers,
  * with at most one counted correct per question per local calendar day.
  *
@@ -16,7 +16,7 @@ export const MASTER_STREAK = 2;
 export const WRONG_BOOK_CATEGORIES: readonly QuestionCategory[] = ['时间', '人物', '地点', '任务', '数字'];
 
 /** Where the question was last answered wrong. 'review' = answered inside 错题本 itself. */
-export type WrongSource = 'practice' | 'test';
+export type WrongSource = 'practice' | 'test' | 'daily';
 export type AnswerSource = WrongSource | 'review';
 
 export interface WrongItem {
@@ -108,7 +108,7 @@ function isItem(x: unknown): x is WrongItem {
     typeof o.questionId === 'string' &&
     typeof o.paperId === 'string' &&
     WRONG_BOOK_CATEGORIES.includes(o.category as QuestionCategory) &&
-    (o.source === 'practice' || o.source === 'test') &&
+    (o.source === 'practice' || o.source === 'test' || o.source === 'daily') &&
     typeof o.streak === 'number' &&
     (o.lastCorrectDay === null || typeof o.lastCorrectDay === 'string') &&
     typeof o.lastWrongAt === 'number'
@@ -242,4 +242,31 @@ export function countByCategory(entries: readonly ResolvedWrongItem[]): Record<Q
 
 export function formatCount(n: number): string {
   return n > 99 ? '99+' : String(n);
+}
+
+/** Optional subline shown in practice/daily immediate feedback after recording into 错题本. */
+export function wrongBookHintForEvent(event: AnswerEvent): string | null {
+  if (event === 'added' || event === 'reset') return '已自动收入错题本';
+  if (event === 'counted') return `错题本进度 1/${MASTER_STREAK}，明天再答对一次即移出`;
+  if (event === 'mastered') return `连续答对 ${MASTER_STREAK} 次，已从错题本移出`;
+  return null;
+}
+
+/** After submit, keep the play card in the played / 再听一遍 state (even if audio was never started). */
+export function replayCardPlayedOnce(playedOnce: boolean, submitted: boolean): boolean {
+  return playedOnce || submitted;
+}
+
+/** Replay feedback copy for one outcome (kept pure so it can be tested). */
+export function feedbackCopy(event: AnswerEvent, correct: boolean, answer: string): { title: string; sub: string } {
+  if (!correct) return { title: `答错了，正确答案是「${answer}」`, sub: '需连续答对 2 次，明天从 0/2 再来' };
+  switch (event) {
+    case 'mastered':
+      return { title: '连续答对 2 次！', sub: '这道题掌握了' };
+    case 'counted':
+    case 'duplicate-today':
+      return { title: '答对了！', sub: '已答对 1 次，明天再来一次' };
+    default:
+      return { title: '答对了！', sub: '' };
+  }
 }

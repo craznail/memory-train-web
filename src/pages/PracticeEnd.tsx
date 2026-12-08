@@ -1,13 +1,27 @@
 import { Link, useLocation, Navigate } from 'react-router-dom';
 import { Layout } from '../components/Layout';
+import { CategoryIcon } from '../components/v2/ReportParts';
+import { PassageTranscript } from '../components/v2/PassageTranscript';
+import { WrongBookEntry } from '../components/v2/WrongBookEntry';
+import { Chevron } from '../components/v2/V2';
 import type { AnswerRecord, PracticeSummary } from '../types';
-import { getPaperById } from '../data/papers';
+import { getPaperById, LEVEL_LABEL, papersByLevel } from '../data/papers';
+import { loadPracticedPaperIds, pickNextPracticePaper } from '../lib/practiceProgress';
+import { wrongBookCount } from '../lib/wrongBook';
+import hero1x from '../assets/illustrations/hero-elephant-landscape@1x.webp';
+import hero2x from '../assets/illustrations/hero-elephant-landscape@2x.webp';
 
 interface LocState {
   summary: PracticeSummary;
   paperId: string;
   records: AnswerRecord[];
 }
+
+const MARK = {
+  correct: 'M5 12l5 5 9-10',
+  wrong: 'M7 7l10 10M17 7L7 17',
+  missed: 'M7 12h10',
+} as const;
 
 export function PracticeEnd() {
   const loc = useLocation();
@@ -16,60 +30,109 @@ export function PracticeEnd() {
 
   const { summary, records, paperId } = state;
   const paper = getPaperById(paperId);
+  const levelPapers = paper ? papersByLevel(paper.level) : [];
+  const nextPaper = paper
+    ? pickNextPracticePaper(levelPapers, paper.id, loadPracticedPaperIds())
+    : undefined;
+  const wrongCount = wrongBookCount();
+
+  const missedOrWrongAnswers = paper
+    ? records
+        .filter((r) => !r.correct)
+        .map((r) => paper.questions.find((q) => q.id === r.questionId)?.answer ?? '')
+        .filter(Boolean)
+    : [];
+  const transcriptHighlights =
+    missedOrWrongAnswers.length > 0
+      ? missedOrWrongAnswers
+      : (paper?.questions.map((q) => q.answer).filter(Boolean) ?? []);
+
+  const nextTo =
+    paper && nextPaper
+      ? `/practice?level=${paper.level}&paper=${encodeURIComponent(nextPaper.id)}`
+      : '/practice';
+  const retryTo = paper
+    ? `/practice?level=${paper.level}&paper=${encodeURIComponent(paper.id)}`
+    : '/practice';
 
   return (
     <Layout title="练习结束">
-      <div className="card" style={{ textAlign: 'center' }}>
-        <div className="muted">本次练习（不计分）</div>
-        <div style={{ display: 'flex', justifyContent: 'space-around', marginTop: 16 }}>
-          <div>
-            <div className="success-text" style={{ fontSize: 28, fontWeight: 800 }}>
-              {summary.correct}
-            </div>
-            <div className="muted">正确</div>
+      <section className="card report-banner res-banner enter" aria-label="练习完成" data-testid="practice-end-banner">
+        <img src={hero1x} srcSet={`${hero1x} 1x, ${hero2x} 2x`} alt="" aria-hidden="true" />
+        <div className="inner">
+          <h2>练习完成</h2>
+          <div className="muted">
+            {paper ? `${LEVEL_LABEL[paper.level]} · ${paper.title}` : '本次练习'}（不计分）
           </div>
-          <div>
-            <div className="error-text" style={{ fontSize: 28, fontWeight: 800 }}>
-              {summary.wrong}
-            </div>
-            <div className="muted">错误</div>
+          <div className="total" data-testid="practice-end-score">
+            <strong>{summary.correct}</strong>
+            <span>/ {summary.total}</span>
           </div>
-          <div>
-            <div style={{ fontSize: 28, fontWeight: 800, color: 'var(--color-text-secondary)' }}>
-              {summary.missed}
-            </div>
-            <div className="muted">未答</div>
+          <div className="sub">
+            {summary.wrong === 0 && summary.missed === 0
+              ? '全部答对，继续保持！'
+              : `错 ${summary.wrong} 题${summary.missed > 0 ? ` · 未答 ${summary.missed} 题` : ''}`}
           </div>
         </div>
-      </div>
+      </section>
 
-      <div className="card stack">
-        <div style={{ fontWeight: 700 }}>明细</div>
-        {records.map((r) => {
+      <ul className="stack" style={{ gap: 10 }}>
+        {records.map((r, i) => {
           const q = paper?.questions.find((x) => x.id === r.questionId);
+          const res = r.missed ? 'missed' : r.correct ? 'correct' : 'wrong';
           return (
-            <div key={r.questionId} style={{ borderTop: '1px solid rgba(232, 200, 170, 0.6)', paddingTop: 8 }}>
-              <div className="muted">
-                [{r.category}] {q?.prompt}
+            <li key={r.questionId} className="card res-row" data-testid="practice-result-row" style={{ listStyle: 'none' }}>
+              <div className="res-cat">
+                <CategoryIcon category={r.category} size={40} />
+                <div>
+                  <small>第 {i + 1} 题</small>
+                  <b>{r.category}</b>
+                </div>
               </div>
-              <div className={r.correct ? 'success-text' : 'error-text'} style={{ fontWeight: 600 }}>
-                {r.missed
-                  ? '未作答'
-                  : r.correct
-                    ? '正确'
-                    : `错误（应为 ${q?.answer}）`}
+              <div className="res-ans" data-result={res}>
+                <span className="mark" aria-hidden="true">
+                  <svg width="14" height="14" viewBox="0 0 24 24">
+                    <path d={MARK[res]} fill="none" stroke="#fff" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                </span>
+                {res === 'missed' ? (
+                  <span>未作答</span>
+                ) : res === 'correct' ? (
+                  <span>正确：{r.userAnswer}</span>
+                ) : (
+                  <span>
+                    你的答案：{r.userAnswer}
+                    <small>（应为 {q?.answer ?? '—'}）</small>
+                  </span>
+                )}
               </div>
-            </div>
+            </li>
           );
         })}
-      </div>
+      </ul>
 
-      <Link to="/practice" className="btn-primary">
-        再练一次
+      {paper && (
+        <PassageTranscript
+          passage={paper.passage}
+          highlights={transcriptHighlights}
+          label="核对听力原文"
+        />
+      )}
+
+      {wrongCount > 0 && <WrongBookEntry count={wrongCount} />}
+
+      <Link to={nextTo} className="btn-gradient btn-cta press" data-testid="practice-next-btn">
+        {nextPaper && nextPaper.id !== paper?.id ? '练下一套' : '再练一次'}
+        <Chevron />
       </Link>
-      <Link to="/" className="btn-secondary">
-        返回首页
-      </Link>
+      <div className="btn-pair">
+        <Link to={retryTo} className="btn-soft press">
+          再练本套
+        </Link>
+        <Link to="/" className="btn-soft press">
+          返回首页
+        </Link>
+      </div>
     </Layout>
   );
 }

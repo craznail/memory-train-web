@@ -1,4 +1,9 @@
 import type { PlayStatus } from '../../lib/audio';
+import {
+  PLAYBACK_RATES,
+  PLAYBACK_RATE_SHORT,
+  type PlaybackRate,
+} from '../../lib/playbackPrefs';
 import type { Question } from '../../types';
 
 export function Chevron() {
@@ -28,6 +33,11 @@ interface PlayCardProps {
   phase: string;
   playedOnce: boolean;
   playStatus?: PlayStatus;
+  /** Current playback progress ratio (0..1) while playing. */
+  progress?: number;
+  /** Optional playback speed control (used in practice/daily/wrongbook, omitted in formal test). */
+  playbackRate?: PlaybackRate;
+  onPlaybackRateChange?: (rate: PlaybackRate) => void;
   onPlay: () => void;
   img1x: string;
   img2x: string;
@@ -43,7 +53,20 @@ const ReplayIcon = () => (
   </svg>
 );
 
-export function PlayCard({ phase, playedOnce, playStatus = 'idle', onPlay, img1x, img2x, note, onReplay, replaying = false }: PlayCardProps) {
+export function PlayCard({
+  phase,
+  playedOnce,
+  playStatus = 'idle',
+  progress = 0,
+  playbackRate,
+  onPlaybackRateChange,
+  onPlay,
+  img1x,
+  img2x,
+  note,
+  onReplay,
+  replaying = false,
+}: PlayCardProps) {
   const canReplay = !!onReplay;
   const playing = phase === 'playing' || replaying;
   const played = playedOnce && !playing;
@@ -52,6 +75,7 @@ export function PlayCard({ phase, playedOnce, playStatus = 'idle', onPlay, img1x
   const state = playing ? 'playing' : played ? 'played' : 'ready';
   const replayReady = played && canReplay;
   const label = playing ? (playStatus === 'loading' ? '加载中…' : '播放中…') : replayReady ? '再听一遍' : played ? '已播放' : '播放听力材料';
+  const progressPct = Math.round(Math.min(1, Math.max(0, progress)) * 100);
   return (
     <div className="card v2-play-card" data-testid="play-card" data-state={state}>
       <img className="bg" src={img1x} srcSet={`${img1x} 1x, ${img2x} 2x`} alt="" aria-hidden="true" />
@@ -88,12 +112,43 @@ export function PlayCard({ phase, playedOnce, playStatus = 'idle', onPlay, img1x
             <span className="v2-play-state" role="status">{label}</span>
           )}
         </div>
+        {playing && (
+          <div
+            className="v2-play-progress"
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={progressPct}
+            aria-label="播放进度"
+            data-testid="play-progress"
+          >
+            <div className="v2-play-progress-fill" style={{ width: `${progressPct}%` }} />
+          </div>
+        )}
         {playing && playStatus === 'error' ? (
           <p className="v2-play-note" role="status">预录加载失败，已切换系统语音兜底</p>
         ) : playing && playStatus === 'tts_unavailable' ? (
           <p className="v2-play-note" role="status">系统语音不可用，已自动跳过朗读</p>
         ) : (
           <p className="v2-play-note">{played ? (canReplay ? '没听清可以再听一遍' : '材料已播放，不可重听') : note ?? (canReplay ? '请集中注意力听材料' : '请集中注意力，材料只播放一次')}</p>
+        )}
+        {onPlaybackRateChange && playbackRate && (
+          <div className="v2-speed-row" role="radiogroup" aria-label="朗读语速" data-testid="speed-control">
+            <span className="v2-speed-label">语速</span>
+            {PLAYBACK_RATES.map((r) => (
+              <button
+                key={r}
+                type="button"
+                role="radio"
+                aria-checked={playbackRate === r}
+                className={playbackRate === r ? 'v2-speed-chip is-active' : 'v2-speed-chip'}
+                disabled={playing}
+                onClick={() => onPlaybackRateChange(r)}
+              >
+                {PLAYBACK_RATE_SHORT[r]}
+              </button>
+            ))}
+          </div>
         )}
       </div>
     </div>

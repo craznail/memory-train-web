@@ -86,6 +86,7 @@ export function TestSession() {
         <>
           <PlayCard
             playStatus={session.playStatus}
+            progress={session.playProgress}
             phase={session.phase}
             playedOnce={session.playedOnce}
             onPlay={() => session.startPlay(false)}

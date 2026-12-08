@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { Layout } from '../components/Layout';
 import {
   DAILY_LIMIT,
@@ -12,6 +12,24 @@ import {
   type ImageProvider,
   type ResolvedImageGenPrefs,
 } from '../lib/imageGen';
+import {
+  backupFilename,
+  clearTrainingData,
+  exportTrainingBackup,
+  importTrainingBackup,
+  parseBackupJson,
+  summarizeTrainingData,
+  type TrainingBackup,
+  type TrainingSummary,
+} from '../lib/backup';
+import {
+  PLAYBACK_RATES,
+  PLAYBACK_RATE_LABEL,
+  loadPlaybackRate,
+  savePlaybackRate,
+  type PlaybackRate,
+} from '../lib/playbackPrefs';
+import { clearSceneImageCache } from '../lib/sceneImageCache';
 
 function EyeOpenIcon() {
   return (
@@ -42,6 +60,13 @@ function EyeClosedIcon() {
   );
 }
 
+interface PendingImport {
+  fileName: string;
+  backup: TrainingBackup;
+  summary: TrainingSummary;
+  keyCount: number;
+}
+
 export function Settings() {
   const initial = useMemo(() => loadImageGenPrefs(), []);
   const [provider, setProvider] = useState<ImageProvider>(initial.provider);
@@ -61,6 +86,21 @@ export function Settings() {
   };
   const [dailyCount, setDailyCount] = useState(() => getDailyCount());
   const [savedFlash, setSavedFlash] = useState(false);
+
+  // Playback rate preference
+  const [playbackRate, setPlaybackRate] = useState<PlaybackRate>(() => loadPlaybackRate());
+
+  // Training data backup & reset state
+  const [summary, setSummary] = useState<TrainingSummary>(() => summarizeTrainingData());
+  const [backupMsg, setBackupMsg] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
+  const [pendingImport, setPendingImport] = useState<PendingImport | null>(null);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const onPlaybackRateChange = (rate: PlaybackRate) => {
+    setPlaybackRate(rate);
+    savePlaybackRate(rate);
+  };
 
   const configured = isConfigured(savedPrefs);
 
@@ -88,9 +128,95 @@ export function Settings() {
     setDailyCount(getDailyCount());
   };
 
+  const onExportBackup = () => {
+    setConfirmClear(false);
+    setPendingImport(null);
+    const now = new Date();
+    const payload = exportTrainingBackup(undefined, now);
+    const json = JSON.stringify(payload, null, 2);
+    const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = backupFilename(now);
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setBackupMsg({ kind: 'ok', text: `已导出 ${backupFilename(now)}（不含 API Key）` });
+  };
+
+  const onSelectImportFile = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setConfirmClear(false);
+    try {
+      const text = await file.text();
+      const res = parseBackupJson(text);
+      if (!res.ok) {
+        setPendingImport(null);
+        setBackupMsg({ kind: 'error', text: res.error });
+        return;
+      }
+      setBackupMsg(null);
+      setPendingImport({
+        fileName: file.name,
+        backup: res.backup,
+        summary: res.summary,
+        keyCount: res.keyCount,
+      });
+    } catch {
+      setPendingImport(null);
+      setBackupMsg({ kind: 'error', text: '读取备份文件失败，请重试' });
+    }
+  };
+
+  const onConfirmImport = () => {
+    if (!pendingImport) return;
+    importTrainingBackup(pendingImport.backup);
+    setPlaybackRate(loadPlaybackRate());
+    setSummary(summarizeTrainingData());
+    setPendingImport(null);
+    setBackupMsg({ kind: 'ok', text: '训练数据已恢复，返回首页即可查看最新记录' });
+  };
+
+  const onConfirmClearTraining = async () => {
+    clearTrainingData();
+    await clearSceneImageCache();
+    setPlaybackRate(loadPlaybackRate());
+    setSummary(summarizeTrainingData());
+    setConfirmClear(false);
+    setPendingImport(null);
+    setBackupMsg({ kind: 'ok', text: '已清空本机训练数据（生图 API Key 配置已保留）' });
+  };
+
   return (
     <Layout title="设置">
-      <div className="card stack" style={{ position: 'relative' }}>
+      <section className="card stack" aria-label="朗读语速" data-testid="settings-playback">
+        <div>
+          <div style={{ fontWeight: 700 }}>朗读语速</div>
+          <p className="muted" style={{ marginTop: 4 }}>
+            用于练听力、今日训练与错题复听；正式测听力固定标准 1.0x 以保证分数可比
+          </p>
+        </div>
+        <div className="level-switch" role="radiogroup" aria-label="默认朗读语速">
+          {PLAYBACK_RATES.map((rate) => (
+            <button
+              key={rate}
+              type="button"
+              role="radio"
+              aria-checked={playbackRate === rate}
+              className={playbackRate === rate ? 'level-seg is-active' : 'level-seg'}
+              onClick={() => onPlaybackRateChange(rate)}
+            >
+              {PLAYBACK_RATE_LABEL[rate]}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section className="card stack" style={{ position: 'relative' }} aria-label="生图服务配置">
         <div
           style={{
             position: 'absolute',
@@ -220,7 +346,116 @@ export function Settings() {
             今日已生成 {dailyCount} / {DAILY_LIMIT}
           </p>
         </div>
-      </div>
+      </section>
+
+      <section className="card stack" aria-label="训练数据备份" data-testid="settings-backup">
+        <div>
+          <div style={{ fontWeight: 700 }}>训练数据备份</div>
+          <p className="muted" style={{ marginTop: 4 }}>
+            测验记录、打卡、错题本与宫殿画面都存在本机；导出文件不包含 API Key
+          </p>
+        </div>
+
+        <div className="backup-stats" aria-label="本机数据概览">
+          <div className="backup-stat">
+            <strong>{summary.testCount}</strong>
+            <span>测验记录</span>
+          </div>
+          <div className="backup-stat">
+            <strong>{summary.checkedDays}</strong>
+            <span>打卡天数</span>
+          </div>
+          <div className="backup-stat">
+            <strong>{summary.wrongCount}</strong>
+            <span>错题本</span>
+          </div>
+          <div className="backup-stat">
+            <strong>{summary.sceneCount}</strong>
+            <span>宫殿画面</span>
+          </div>
+        </div>
+
+        <div className="btn-pair">
+          <button type="button" className="btn-primary" onClick={onExportBackup}>
+            导出备份
+          </button>
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={() => fileInputRef.current?.click()}
+          >
+            导入恢复
+          </button>
+        </div>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".json,application/json"
+          aria-label="选择备份文件"
+          style={{ display: 'none' }}
+          onChange={onSelectImportFile}
+        />
+
+        {pendingImport && (
+          <div className="backup-confirm" role="region" aria-label="确认导入备份">
+            <div className="backup-confirm-t">确认恢复「{pendingImport.fileName}」？</div>
+            <p className="muted">
+              将覆盖本机训练数据（含 {pendingImport.summary.testCount} 条测验、{pendingImport.summary.checkedDays} 天打卡、{pendingImport.summary.wrongCount} 道错题、{pendingImport.summary.sceneCount} 张宫殿画面），不影响 API Key 配置。
+            </p>
+            <div className="btn-pair">
+              <button type="button" className="btn-primary" onClick={onConfirmImport}>
+                确认恢复
+              </button>
+              <button type="button" className="btn-secondary" onClick={() => setPendingImport(null)}>
+                取消
+              </button>
+            </div>
+          </div>
+        )}
+
+        {confirmClear ? (
+          <div className="backup-confirm is-danger" role="region" aria-label="确认清空训练数据">
+            <div className="backup-confirm-t error-text">确定清空全部训练数据？</div>
+            <p className="muted">
+              测验分数、学习记录、错题本、今日进度与宫殿画面将被清除且不可撤销，生图 API Key 会保留。
+            </p>
+            <div className="btn-pair">
+              <button
+                type="button"
+                className="btn-primary backup-danger-btn"
+                onClick={onConfirmClearTraining}
+              >
+                确认清空
+              </button>
+              <button type="button" className="btn-secondary" onClick={() => setConfirmClear(false)}>
+                取消
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button
+            type="button"
+            className="backup-reset-link"
+            disabled={!summary.hasAnyData}
+            onClick={() => {
+              setPendingImport(null);
+              setBackupMsg(null);
+              setConfirmClear(true);
+            }}
+          >
+            清空训练数据
+          </button>
+        )}
+
+        {backupMsg && (
+          <p
+            role="status"
+            className={backupMsg.kind === 'error' ? 'error-text backup-msg' : 'success-text backup-msg'}
+          >
+            {backupMsg.text}
+          </p>
+        )}
+      </section>
     </Layout>
   );
 }

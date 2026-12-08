@@ -903,3 +903,249 @@ img.fade-in {
 .wb-empty .btn-gradient { margin-top: 8px; padding: 0 40px; }
 button.wb-chip { font-family: inherit; cursor: pointer; }
 .wb-chip:focus-visible, .wb-review:focus-visible, .wb-back:focus-visible { outline: 3px solid var(--color-primary); outline-offset: 2px; }
+
+/* ---- 今日训练 v2 ---- */
+.daily-progress { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; }
+.daily-progress-hd { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.daily-progress-t { font-size: 15px; font-weight: 700; color: var(--color-text); }
+.daily-progress-t strong { font-size: 22px; font-weight: 900; color: var(--color-primary-score); margin: 0 2px; }
+.daily-done-pill {
+  font-size: var(--font-caption);
+  font-weight: 700;
+  color: var(--color-success);
+  background: var(--color-success-soft);
+  border-radius: var(--radius-pill);
+  padding: 2px 9px;
+  white-space: nowrap;
+}
+.daily-rounds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; list-style: none; }
+.daily-round-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 6px;
+  border-radius: var(--radius-sm);
+  background: #FFF6EC;
+  border: 1px solid rgba(232, 200, 170, 0.5);
+  text-align: center;
+}
+.daily-round-step.is-active { background: #FFEFDD; border-color: var(--color-primary); }
+.daily-round-step.is-done { background: var(--color-success-soft); border-color: rgba(42, 115, 67, 0.25); }
+.daily-round-num {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 800;
+  background: var(--color-primary-soft);
+  color: var(--color-primary-text);
+}
+.daily-round-step.is-active .daily-round-num { background: var(--color-primary); color: #fff; }
+.daily-round-step.is-done .daily-round-num { background: var(--color-success); color: #fff; }
+.daily-round-label { font-size: 12px; font-weight: 700; color: var(--color-text); }
+.daily-round-state { font-size: 11px; color: var(--color-text-secondary); }
+.daily-round-step.is-done .daily-round-state { color: var(--color-success); font-weight: 700; }
+
+.daily-round-card { display: flex; flex-direction: column; gap: 6px; padding: 12px 16px; }
+.daily-round-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.daily-round-pill {
+  padding: 2px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--color-primary-soft);
+  color: var(--color-primary-text);
+  font-size: var(--font-caption);
+  font-weight: 700;
+}
+.daily-round-title { font-weight: 700; font-size: 16px; color: var(--color-text); }
+.daily-round-toast { text-align: center; font-weight: 700; color: var(--color-primary-text); background: #FFF1E2; }
+
+/* ---- 设置页：训练数据备份 ---- */
+.backup-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.backup-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 10px 4px;
+  border-radius: var(--radius-sm);
+  background: #FFF6EC;
+  border: 1px solid rgba(232, 200, 170, 0.5);
+}
+.backup-stat strong {
+  font-size: 20px;
+  font-weight: 900;
+  line-height: 1.2;
+  color: var(--color-primary-score);
+}
+.backup-stat span {
+  font-size: 11px;
+  color: var(--color-text-secondary);
+}
+.backup-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  background: #FFF6EC;
+  border: 1.5px solid var(--color-track);
+}
+.backup-confirm.is-danger {
+  background: var(--color-error-soft);
+  border-color: rgba(176, 58, 46, 0.35);
+}
+.backup-confirm-t {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--color-text);
+}
+.backup-danger-btn {
+  background: var(--color-error);
+}
+.backup-reset-link {
+  background: none;
+  border: none;
+  color: var(--color-text-secondary);
+  font-weight: 600;
+  font-size: 14px;
+  padding: 4px 0;
+  cursor: pointer;
+}
+.backup-reset-link:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.backup-msg {
+  font-size: var(--font-aux);
+  font-weight: 600;
+  text-align: center;
+}
+
+/* ---- P1: 播放进度条、语速控制、已练套题标记与听力原文对照 ---- */
+.v2-play-progress {
+  width: 100%;
+  max-width: 240px;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(232, 200, 170, 0.7);
+  overflow: hidden;
+}
+.v2-play-progress-fill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(90deg, var(--color-primary-light), var(--color-primary));
+  transition: width 160ms linear;
+}
+
+.v2-speed-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+  padding: 3px 6px 3px 10px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 252, 246, 0.88);
+  border: 1px solid rgba(232, 200, 170, 0.8);
+}
+.v2-speed-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-text-secondary);
+}
+.v2-speed-chip {
+  min-height: 26px;
+  padding: 2px 9px;
+  border-radius: var(--radius-pill);
+  border: none;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.v2-speed-chip.is-active {
+  background: var(--color-primary);
+  color: #fff;
+}
+.v2-speed-chip:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.paper-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+.paper-chip-done {
+  font-size: 12px;
+  font-weight: 900;
+  color: var(--color-success);
+}
+.paper-chip.is-active .paper-chip-done {
+  color: #fff;
+}
+
+.pt-card {
+  padding: 0;
+  overflow: hidden;
+}
+.pt-toggle {
+  width: 100%;
+  min-height: 50px;
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: transparent;
+  border: none;
+  color: var(--color-text);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.pt-toggle-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-primary-text);
+}
+.pt-chev {
+  color: var(--color-text-secondary);
+  transition: transform 180ms ease;
+}
+.pt-chev.is-open {
+  transform: rotate(180deg);
+}
+.pt-body {
+  padding: 0 16px 16px;
+  border-top: 1px solid rgba(232, 200, 170, 0.55);
+}
+.pt-text {
+  margin-top: 12px;
+  font-size: 15px;
+  line-height: 1.85;
+  color: var(--color-text);
+}
+.pt-mark {
+  background: #FFE5C2;
+  color: var(--color-text);
+  font-weight: 700;
+  padding: 1px 4px;
+  border-radius: 5px;
+}
+.pt-hint {
+  margin-top: 8px;
+  font-size: 12px;
+}
+

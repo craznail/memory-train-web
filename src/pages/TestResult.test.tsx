@@ -4,7 +4,7 @@ import React, { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { PAPERS } from '../data/papers';
-import { equationOf } from '../components/InterferenceCard';
+import { equationOf } from '../lib/interference';
 
 (globalThis as unknown as { React: typeof React }).React = React;
 

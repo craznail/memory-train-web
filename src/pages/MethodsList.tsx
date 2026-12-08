@@ -1,8 +1,9 @@
 import { Link } from 'react-router-dom';
 import { Layout } from '../components/Layout';
 import { METHODS } from '../data/methods';
-import { METHOD_ICONS } from '../components/MethodStrip';
-import { StudioCard, type StudioKey } from '../components/StudioCard';
+import { METHOD_ICONS } from '../data/methodIcons';
+import { StudioCard } from '../components/StudioCard';
+import type { StudioKey } from '../data/studioArt';
 
 const STUDIOS: { studio: StudioKey; to: string; title: string; subtitle: string }[] = [
   {

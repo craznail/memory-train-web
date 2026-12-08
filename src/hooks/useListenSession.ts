@@ -15,6 +15,8 @@ export interface UseListenSessionOptions {
   enableInterference?: boolean;
   /** Mid-listen coach for test/practice/daily; default on when mode !== teach */
   enableCoach?: boolean;
+  /** Playback rate multiplier (defaults to 1 in formal test mode). */
+  playbackRate?: number;
 }
 
 /**
@@ -27,6 +29,7 @@ export function useListenSession({
   mode,
   enableInterference,
   enableCoach,
+  playbackRate = 1,
 }: UseListenSessionOptions) {
   const withInterference =
     enableInterference ?? (mode === 'test' && paper.withInterference);
@@ -43,6 +46,7 @@ export function useListenSession({
   const [teachPass, setTeachPass] = useState<1 | 2>(1);
   const [blindScoreHint, setBlindScoreHint] = useState<number | null>(null);
   const [playStatus, setPlayStatus] = useState<PlayStatus>('idle');
+  const [playProgress, setPlayProgress] = useState(0);
   /** practice-only: replaying the passage while staying in the current phase */
   const [listeningAgain, setListeningAgain] = useState(false);
 
@@ -107,6 +111,7 @@ export function useListenSession({
       setTeachPass(1);
       setBlindScoreHint(null);
       setPlayStatus('idle');
+      setPlayProgress(0);
       setListeningAgain(false);
       setCoachTip(null);
       setCoachShownTips([]);
@@ -133,6 +138,7 @@ export function useListenSession({
       if (!isReplay && playedOnce && mode !== 'teach') return;
       setPhase(isReplay ? 'replaying' : 'playing');
       setPlayStatus('loading');
+      setPlayProgress(0);
       setCoachTip(null);
       if (!isReplay) {
         coachShownRef.current = [];
@@ -143,13 +149,19 @@ export function useListenSession({
         }
       }
       const estimated = estimateDurationMs(paper.passage);
+      const effectiveRate = mode === 'test' ? 1 : playbackRate;
       playPassage({
         text: paper.passage,
         audioUrl: paper.audioUrl,
         estimatedDurationMs: estimated,
+        playbackRate: effectiveRate,
         onStatus: setPlayStatus,
-        onProgress: isReplay ? undefined : onCoachProgress,
+        onProgress: (ratio) => {
+          setPlayProgress(ratio);
+          if (!isReplay) onCoachProgress(ratio);
+        },
         onEnd: () => {
+          setPlayProgress(1);
           setCoachTip(null);
           if (isReplay) {
             setPhase('answering');
@@ -166,6 +178,7 @@ export function useListenSession({
       paper.audioUrl,
       playedOnce,
       mode,
+      playbackRate,
       coachAllowed,
       onCoachProgress,
       goAfterPlay,
@@ -177,14 +190,20 @@ export function useListenSession({
     if (mode !== 'practice' || !playedOnce || listeningAgain) return;
     setListeningAgain(true);
     setPlayStatus('loading');
+    setPlayProgress(0);
     playPassage({
       text: paper.passage,
       audioUrl: paper.audioUrl,
       estimatedDurationMs: estimateDurationMs(paper.passage),
+      playbackRate,
       onStatus: setPlayStatus,
-      onEnd: () => setListeningAgain(false),
+      onProgress: setPlayProgress,
+      onEnd: () => {
+        setPlayProgress(1);
+        setListeningAgain(false);
+      },
     });
-  }, [mode, playedOnce, listeningAgain, paper.passage, paper.audioUrl]);
+  }, [mode, playedOnce, listeningAgain, paper.passage, paper.audioUrl, playbackRate]);
 
   const submitInterference = useCallback(() => {
     const expected = paper.interference?.answer;
@@ -243,6 +262,7 @@ export function useListenSession({
     blindScoreHint,
     withInterference,
     playStatus,
+    playProgress,
     coachAllowed,
     coachEnabled,
     setCoachEnabled,

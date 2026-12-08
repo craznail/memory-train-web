@@ -164,4 +164,20 @@ describe('wrong-book storage', () => {
     assert.equal(W.formatCount(7), '7');
     assert.equal(W.formatCount(100), '99+');
   });
+  it('daily training source persists cleanly and supports mastery across days', () => {
+    const out = W.recordQuestionResult(paper, q, false, 'daily', new Date(2026, 11, 4, 9));
+    assert.equal(out.event, 'added');
+    assert.equal(W.loadWrongItems()[0].source, 'daily');
+    assert.equal(W.recordQuestionResult(paper, q, true, 'daily', new Date(2026, 11, 4, 10)).event, 'counted');
+    assert.equal(W.recordQuestionResult(paper, q, true, 'daily', new Date(2026, 11, 5, 9)).event, 'mastered');
+    assert.equal(W.wrongBookCount(), 0);
+  });
+  it('wrongBookHintForEvent covers all outcomes', () => {
+    assert.equal(W.wrongBookHintForEvent('added'), '已自动收入错题本');
+    assert.equal(W.wrongBookHintForEvent('reset'), '已自动收入错题本');
+    assert.match(W.wrongBookHintForEvent('counted') ?? '', /1\/2/);
+    assert.match(W.wrongBookHintForEvent('mastered') ?? '', /移出/);
+    assert.equal(W.wrongBookHintForEvent('ignored'), null);
+    assert.equal(W.wrongBookHintForEvent('duplicate-today'), null);
+  });
 });

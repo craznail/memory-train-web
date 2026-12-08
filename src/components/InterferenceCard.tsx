@@ -1,16 +1,12 @@
 import hero1x from '../assets/illustrations/hero-elephant-landscape@1x.webp';
 import hero2x from '../assets/illustrations/hero-elephant-landscape@2x.webp';
+import { equationOf } from '../lib/interference';
 
 interface Props {
   prompt: string;
   value: string;
   onChange: (v: string) => void;
   onSubmit: () => void;
-}
-
-/** 「请心算：4 + 7 = ?」 → 「4 + 7 = ?」 */
-export function equationOf(prompt: string): string {
-  return prompt.replace(/^[^：:]*[：:]\s*/, '').trim();
 }
 
 /** v2 心算干扰卡（小插曲）. */

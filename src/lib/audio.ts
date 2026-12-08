@@ -57,11 +57,16 @@ export function playPassage(opts: {
   text: string;
   audioUrl?: string;
   estimatedDurationMs?: number;
+  playbackRate?: number;
   onStatus?: (s: PlayStatus) => void;
   onProgress?: (ratio: number) => void;
   onEnd?: () => void;
 }): void {
-  const { text, audioUrl, estimatedDurationMs, onStatus, onProgress, onEnd } = opts;
+  const { text, audioUrl, estimatedDurationMs, playbackRate, onStatus, onProgress, onEnd } = opts;
+  const rate =
+    typeof playbackRate === 'number' && Number.isFinite(playbackRate)
+      ? Math.min(2, Math.max(0.5, playbackRate))
+      : 1;
   stopPlayback();
   const sessionId = ++activeSessionId;
   const isActive = () => sessionId === activeSessionId;
@@ -80,9 +85,11 @@ export function playPassage(opts: {
   const runTts = (statusBeforeSpeak: 'playing' | 'error') => {
     if (!isActive()) return;
     onStatus?.(statusBeforeSpeak);
-    const dur = estimatedDurationMs ?? Math.max(12000, text.length * 260);
+    const baseDur = estimatedDurationMs ?? Math.max(12000, text.length * 260);
+    const dur = Math.max(2000, Math.round(baseDur / rate));
     startFakeProgress(sessionId, dur, onProgress);
     speak(text, {
+      rate,
       onEnd: finish,
       onError: () => {
         if (!isActive()) return;
@@ -110,10 +117,12 @@ export function playPassage(opts: {
   onStatus?.('loading');
   const audio = new Audio(audioUrl);
   audio.preload = 'auto';
+  audio.playbackRate = rate;
   currentAudio = audio;
 
   const onCanPlay = () => {
     if (!isActive()) return;
+    audio.playbackRate = rate;
     onStatus?.('playing');
     audio.play().catch((err) => {
       fallbackTts(String(err));

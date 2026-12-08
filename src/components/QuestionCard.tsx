@@ -13,6 +13,7 @@ interface Props {
   onNext: () => void;
   showFeedback?: boolean;
   isCorrect?: boolean;
+  feedbackSub?: string | null;
 }
 
 export function QuestionCard({
@@ -24,6 +25,7 @@ export function QuestionCard({
   onNext,
   showFeedback,
   isCorrect,
+  feedbackSub,
 }: Props) {
   return (
     <div className="card stack">
@@ -83,6 +85,7 @@ export function QuestionCard({
           />
           <span className="feedback-text">
             {isCorrect ? '回答正确' : `不正确，参考答案：${question.answer}`}
+            {feedbackSub && <span className="feedback-sub">{feedbackSub}</span>}
           </span>
         </div>
       )}

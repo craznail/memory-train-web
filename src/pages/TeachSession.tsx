@@ -25,7 +25,7 @@ import type { PracticeSummary } from '../types';
 const STEPS = ['盲听', '讲解', '带提示再听', '对比'] as const;
 
 /** 对比第 4 步：只有提升才显示箭头和 +N；持平或下降用鼓励文案。 */
-export function compareCase(blind: number, after: number): 'improved' | 'flat' {
+function compareCase(blind: number, after: number): 'improved' | 'flat' {
   return after > blind ? 'improved' : 'flat';
 }
 
@@ -181,6 +181,7 @@ export function TeachSession() {
           </div>
           <PlayCard
             playStatus={session.playStatus}
+            progress={session.playProgress}
             phase={session.phase}
             playedOnce={session.playedOnce}
             onPlay={() => {

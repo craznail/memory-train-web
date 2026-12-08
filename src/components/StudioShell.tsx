@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Layout } from './Layout';
-import { STUDIO_ART, type StudioKey } from './StudioCard';
+import { STUDIO_ART, type StudioKey } from '../data/studioArt';
 
 interface Props {
   title: string;

@@ -1,6 +1,7 @@
 import { Link, useLocation, Navigate } from 'react-router-dom';
 import { Layout } from '../components/Layout';
 import { CategoryIcon } from '../components/v2/ReportParts';
+import { PassageTranscript } from '../components/v2/PassageTranscript';
 import { computeCategoryStats, weakestTwo } from '../lib/scoring';
 import type { AnswerRecord, ScoreBreakdown } from '../types';
 import { getPaperById } from '../data/papers';
@@ -13,8 +14,8 @@ interface LocState {
   paperId: string;
 }
 
-export type RowResult = 'correct' | 'wrong' | 'missed';
-export function rowResult(r: AnswerRecord): RowResult {
+type RowResult = 'correct' | 'wrong' | 'missed';
+function rowResult(r: AnswerRecord): RowResult {
   return r.missed ? 'missed' : r.correct ? 'correct' : 'wrong';
 }
 
@@ -34,6 +35,16 @@ export function TestResult() {
   const stats = score.categoryStats?.length ? score.categoryStats : computeCategoryStats(records);
   const correct = records.filter((r) => r.correct).length;
   const weak = weakestTwo(stats);
+  const missedAnswers = paper
+    ? records
+        .filter((r) => !r.correct)
+        .map((r) => paper.questions.find((q) => q.id === r.questionId)?.answer ?? '')
+        .filter(Boolean)
+    : [];
+  const transcriptHighlights =
+    missedAnswers.length > 0
+      ? missedAnswers
+      : (paper?.questions.map((q) => q.answer).filter(Boolean) ?? []);
 
   return (
     <Layout title="测听力">
@@ -102,6 +113,14 @@ export function TestResult() {
           <p className="success-text" style={{ fontWeight: 600 }}>全部答对，暂无弱项！</p>
         )}
       </section>
+
+      {paper && (
+        <PassageTranscript
+          passage={paper.passage}
+          highlights={transcriptHighlights}
+          label="核对听力原文"
+        />
+      )}
 
       <Link to="/test" className="btn-gradient btn-cta press">
         再测一次

@@ -1,15 +1,14 @@
-import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { ScoreCard } from '../components/ScoreCard';
 import { EntryCard } from '../components/EntryCard';
 import { WrongBookEntry } from '../components/v2/WrongBookEntry';
 import { wrongBookCount } from '../lib/wrongBook';
 import { MethodStrip } from '../components/MethodStrip';
-import { StudioCard, type StudioKey } from '../components/StudioCard';
+import { StudioCard } from '../components/StudioCard';
+import type { StudioKey } from '../data/studioArt';
 import { loadScoreHistory } from '../lib/storage';
 import { peekDailyProgress, type DailyProgress } from '../lib/dailyTraining';
 import { greetingFor } from '../lib/greeting';
-import type { ScoreHistory } from '../types';
 import hero1x from '../assets/illustrations/hero-elephant-landscape@1x.webp';
 import hero2x from '../assets/illustrations/hero-elephant-landscape@2x.webp';
 import headphones1x from '../assets/illustrations/icon-test-headphones@1x.webp';
@@ -43,19 +42,13 @@ function ctaLabel(p: DailyProgress): string {
 }
 
 export function Home() {
-  const location = useLocation();
-  const [history, setHistory] = useState<ScoreHistory>({ latest: null, history: [] });
+  // Subscribe to route transitions so returning to / refreshes read-only snapshots.
+  useLocation();
+  const history = loadScoreHistory();
   // Read-only: never creates today's plan (that happens on /daily).
-  const [progress, setProgress] = useState<DailyProgress>(() => peekDailyProgress());
-  const [greeting, setGreeting] = useState(() => greetingFor());
-  const [wrongCount, setWrongCount] = useState(() => wrongBookCount());
-
-  useEffect(() => {
-    setHistory(loadScoreHistory());
-    setProgress(peekDailyProgress());
-    setGreeting(greetingFor());
-    setWrongCount(wrongBookCount());
-  }, [location.key]);
+  const progress = peekDailyProgress();
+  const greeting = greetingFor();
+  const wrongCount = wrongBookCount();
 
   const pct = Math.round((progress.done / progress.total) * 100);
 

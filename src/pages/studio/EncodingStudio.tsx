@@ -1,28 +1,62 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { StudioShell } from '../../components/StudioShell';
-import { CODE_TABLE_0_9, type DrillMode } from '../../data/codeTable';
+import { CODE_TABLE_0_9, type CodeEntry, type DrillMode } from '../../data/codeTable';
+
+function shuffle<T>(items: readonly T[]): T[] {
+  const arr = [...items];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+function buildChoices(correctOne: CodeEntry): CodeEntry[] {
+  const others = shuffle(CODE_TABLE_0_9.filter((p) => p.digit !== correctOne.digit)).slice(0, 3);
+  return shuffle([...others, correctOne]);
+}
+
+interface RoundState {
+  queue: CodeEntry[];
+  qi: number;
+  choices: CodeEntry[];
+}
+
+function createInitialRound(): RoundState {
+  const queue = shuffle(CODE_TABLE_0_9);
+  return { queue, qi: 0, choices: buildChoices(queue[0]) };
+}
 
 export function EncodingStudio() {
   const [mode, setMode] = useState<DrillMode>('digitToImage');
   const [showTable, setShowTable] = useState(false);
-  const [qi, setQi] = useState(0);
+  const [round, setRound] = useState<RoundState>(() => createInitialRound());
   const [correct, setCorrect] = useState(0);
   const [answered, setAnswered] = useState(0);
   const [picked, setPicked] = useState<string | null>(null);
   const [flash, setFlash] = useState<'ok' | 'bad' | null>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const queue = useMemo(() => {
-    return [...CODE_TABLE_0_9].sort(() => Math.random() - 0.5);
-  }, [mode]);
+  useEffect(
+    () => () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    },
+    [],
+  );
 
-  const current = queue[qi % queue.length];
-  const choices = useMemo(() => {
-    const pool = [...CODE_TABLE_0_9].sort(() => Math.random() - 0.5);
-    const correctOne = current;
-    const others = pool.filter((p) => p.digit !== correctOne.digit).slice(0, 3);
-    return [...others, correctOne].sort(() => Math.random() - 0.5);
-  }, [current, qi]);
+  const current = round.queue[round.qi % round.queue.length];
+  const { choices } = round;
+
+  const switchMode = (nextMode: DrillMode) => {
+    if (timerRef.current) clearTimeout(timerRef.current);
+    setMode(nextMode);
+    setRound(createInitialRound());
+    setCorrect(0);
+    setAnswered(0);
+    setPicked(null);
+    setFlash(null);
+  };
 
   const onPick = (digit: string) => {
     if (flash) return;
@@ -31,10 +65,18 @@ export function EncodingStudio() {
     setFlash(ok ? 'ok' : 'bad');
     setAnswered((n) => n + 1);
     if (ok) setCorrect((n) => n + 1);
-    setTimeout(() => {
+    timerRef.current = setTimeout(() => {
       setFlash(null);
       setPicked(null);
-      setQi((n) => n + 1);
+      setRound((prev) => {
+        const nextQi = prev.qi + 1;
+        const nextCurrent = prev.queue[nextQi % prev.queue.length];
+        return {
+          queue: prev.queue,
+          qi: nextQi,
+          choices: buildChoices(nextCurrent),
+        };
+      });
     }, 700);
   };
 
@@ -47,12 +89,7 @@ export function EncodingStudio() {
           type="button"
           className={mode === 'digitToImage' ? 'btn-primary' : 'btn-secondary'}
           style={{ flex: 1 }}
-          onClick={() => {
-            setMode('digitToImage');
-            setQi(0);
-            setCorrect(0);
-            setAnswered(0);
-          }}
+          onClick={() => switchMode('digitToImage')}
         >
           数字→意象
         </button>
@@ -60,12 +97,7 @@ export function EncodingStudio() {
           type="button"
           className={mode === 'imageToDigit' ? 'btn-primary' : 'btn-secondary'}
           style={{ flex: 1 }}
-          onClick={() => {
-            setMode('imageToDigit');
-            setQi(0);
-            setCorrect(0);
-            setAnswered(0);
-          }}
+          onClick={() => switchMode('imageToDigit')}
         >
           意象→数字
         </button>
