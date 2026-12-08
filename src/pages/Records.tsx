@@ -85,7 +85,7 @@ function Week({ days, longest, total }: { days: DayView[]; longest: number; tota
         })}
       </ul>
       <p className="lr-rule">
-        当天完成任一项就算打卡：<br />练完 1 套练听力、完成今日训练（3 轮）、<br />测 1 次听力，或错题本复听满 {REVIEW_CHECKIN_MIN} 题。<br />中途退出的一套不算，错题本按已作答题数累计。
+        当天完成任一项就算打卡：<br />练完 1 套练听力、完成今日训练（3 轮）、<br />测 1 次听力、错题本复听满 {REVIEW_CHECKIN_MIN} 题，或完成 1 局练习台。<br />中途退出的一套不算，错题本按已作答题数累计。
       </p>
       <div className="lr-meta">
         <span>最长连续 <b>{longest}</b> 天</span>
@@ -220,6 +220,7 @@ function Row({ r, streakAlive, since }: { r: DayRow; streakAlive: boolean; since
     <>
       {r.scores.map((s, i) => <span key={`s${i}`} className="lr-tag">测听力 {s} 分</span>)}
       {r.review > 0 && r.checkedIn && <span className="lr-tag">错题本复听 {r.review} 题</span>}
+      {r.studios > 0 && <span className="lr-tag">练习台 {r.studios} 局</span>}
     </>
   );
   const date = (
@@ -274,7 +275,7 @@ function EmptyState() {
       <div className="card lr-empty enter" data-testid="records-empty">
         <img src={empty1x} srcSet={`${empty1x} 1x, ${empty2x} 2x`} width={180} height={150} alt="" aria-hidden="true" />
         <div className="serif lr-empty-t">还没有学习记录</div>
-        <p className="muted lr-empty-s">练完 1 套练听力或完成今日训练（3 轮）、<br />测 1 次听力，或错题本复听满 {REVIEW_CHECKIN_MIN} 题，<br />就会开始记录天数和正确率。</p>
+        <p className="muted lr-empty-s">练完 1 套练听力或完成今日训练（3 轮）、<br />测 1 次听力、错题本复听满 {REVIEW_CHECKIN_MIN} 题或完成 1 局练习台，<br />就会开始记录天数和正确率。</p>
         <Link to="/practice" className="btn-gradient press">去练听力</Link>
         <Link to="/test" className="btn-secondary">去测听力</Link>
       </div>

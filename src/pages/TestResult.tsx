@@ -60,6 +60,11 @@ export function TestResult() {
           <div className="sub">
             抗干扰<strong>{score.antiInterference}</strong>分
           </div>
+          {score.readingModeFallback && (
+            <span className="result-fallback-badge" data-testid="reading-fallback-badge">
+              文字模式完成
+            </span>
+          )}
         </div>
       </section>
 
@@ -147,7 +152,7 @@ export function TestResult() {
         />
       )}
 
-      <Link to="/test" className="btn-gradient btn-cta press">
+      <Link to={`/test?exclude=${encodeURIComponent(state.paperId)}`} className="btn-gradient btn-cta press">
         再测一次
       </Link>
       <div className="btn-pair">

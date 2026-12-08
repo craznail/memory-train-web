@@ -17,6 +17,7 @@ interface LocState {
   summary: PracticeSummary;
   paperId: string;
   records: AnswerRecord[];
+  replayCount?: number;
 }
 
 const MARK = {
@@ -31,6 +32,7 @@ export function PracticeEnd() {
   if (!state?.summary) return <Navigate to="/practice" replace />;
 
   const { summary, records, paperId } = state;
+  const replayCount = state.replayCount ?? 0;
   const paper = getPaperById(paperId);
   const audience = loadAudiencePack();
   const levelPapers = paper ? papersByLevelForAudience(paper.level, audience) : [];
@@ -88,6 +90,11 @@ export function PracticeEnd() {
               ? '全部答对，继续保持！'
               : `错 ${summary.wrong} 题${summary.missed > 0 ? ` · 未答 ${summary.missed} 题` : ''}`}
           </div>
+          {replayCount > 0 && (
+            <div className="practice-replay-note" data-testid="practice-replay-note">
+              本轮共重听 {replayCount} 次（建议逐步减少重听，向一次听懂靠拢）
+            </div>
+          )}
         </div>
       </section>
 

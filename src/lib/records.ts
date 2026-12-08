@@ -23,6 +23,8 @@ export interface DayRecord {
   tests: number;
   /** Distinct 错题本 questions answered in replay that day (cumulative within the day). */
   review: string[];
+  /** REQ-11: Completed studio sessions (成像/编码/联想/宫殿练习台). Optional for V1 backward compatibility. */
+  studios?: number;
 }
 
 export interface RecordsState {
@@ -34,10 +36,10 @@ export interface RecordsState {
 
 export const emptyDay = (): DayRecord => ({ sets: 0, answered: 0, correct: 0, dailyDone: false, tests: 0, review: [] });
 
-/** THE check-in rule: any of the four. */
+/** THE check-in rule: any of the five. */
 export function isCheckedIn(d: DayRecord | undefined): boolean {
   if (!d) return false;
-  return d.sets > 0 || d.dailyDone || d.tests > 0 || d.review.length >= REVIEW_CHECKIN_MIN;
+  return d.sets > 0 || d.dailyDone || d.tests > 0 || d.review.length >= REVIEW_CHECKIN_MIN || (d.studios ?? 0) > 0;
 }
 
 /** Anything at all happened that day (check-in or a partial 错题本复听). */
@@ -108,6 +110,11 @@ export function withReviewAnswer(state: RecordsState, day: string, questionId: s
   return put(state, day, { ...cur, review: [...cur.review, questionId] });
 }
 
+export function withStudio(state: RecordsState, day: string): RecordsState {
+  const cur = state.days[day] ?? emptyDay();
+  return put(state, day, { ...cur, studios: (cur.studios ?? 0) + 1 });
+}
+
 // ---------- streak ----------
 
 export interface StreakInfo {
@@ -149,6 +156,7 @@ export interface DayView {
   checkedIn: boolean;
   review: number;
   tests: number;
+  studios: number;
 }
 
 export function dayView(state: RecordsState, day: string, today: string): DayView {
@@ -163,6 +171,7 @@ export function dayView(state: RecordsState, day: string, today: string): DayVie
     checkedIn: isCheckedIn(d),
     review: d?.review.length ?? 0,
     tests: d?.tests ?? 0,
+    studios: d?.studios ?? 0,
   };
 }
 
@@ -284,7 +293,8 @@ function isDayRecord(x: unknown): x is DayRecord {
   return (
     typeof o.sets === 'number' && typeof o.answered === 'number' && typeof o.correct === 'number' &&
     typeof o.dailyDone === 'boolean' && typeof o.tests === 'number' &&
-    Array.isArray(o.review) && o.review.every((q) => typeof q === 'string')
+    Array.isArray(o.review) && o.review.every((q) => typeof q === 'string') &&
+    (o.studios === undefined || typeof o.studios === 'number')
   );
 }
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -383,4 +393,10 @@ export function recordReviewAnswer(questionId: string, now: Date = new Date()): 
   const cur = loadRecords(day);
   const next = withReviewAnswer(cur, day, questionId);
   if (next !== cur) saveRecords(next);
+}
+
+/** Record 1 completed studio session (成像/编码/联想/宫殿练习台) — counts as a daily check-in. */
+export function recordStudioDone(now: Date = new Date()): void {
+  const day = localDayKey(now);
+  saveRecords(withStudio(loadRecords(day), day));
 }

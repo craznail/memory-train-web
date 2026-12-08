@@ -31,6 +31,8 @@ export interface SceneBlobStore {
   get(id: string): Promise<Blob | null>;
   put(id: string, blob: Blob): Promise<void>;
   delete(id: string): Promise<void>;
+  entries?(): Promise<[string, Blob][]>;
+  clear?(): Promise<void>;
 }
 
 export type ImageEncoder = (source: Blob, maxEdge: number) => Promise<Blob>;
@@ -44,6 +46,8 @@ export function memorySceneStore(init: Record<string, Blob> = {}): SceneBlobStor
     get: async (id) => map.get(id) ?? null,
     put: async (id, blob) => void map.set(id, blob),
     delete: async (id) => void map.delete(id),
+    entries: async () => [...map.entries()],
+    clear: async () => void map.clear(),
   };
 }
 
@@ -101,11 +105,41 @@ export function idbSceneStore(): SceneBlobStore | null {
     delete: async (id) => {
       await idbRequest((await tx('readwrite')).delete(id));
     },
+    entries: async () => {
+      const store = await tx('readonly');
+      return new Promise<[string, Blob][]>((resolve, reject) => {
+        const out: [string, Blob][] = [];
+        const req = store.openCursor();
+        req.onsuccess = () => {
+          const cursor = req.result;
+          if (!cursor) {
+            resolve(out);
+            return;
+          }
+          if (typeof cursor.key === 'string' && cursor.value instanceof Blob) {
+            out.push([cursor.key, cursor.value]);
+          }
+          cursor.continue();
+        };
+        req.onerror = () => reject(req.error);
+      });
+    },
+    clear: async () => {
+      await idbRequest((await tx('readwrite')).clear());
+    },
   };
 }
 
 /** Clear all cached scene blobs from IndexedDB (best-effort, never throws). */
-export async function clearSceneImageCache(): Promise<void> {
+export async function clearSceneImageCache(store?: SceneBlobStore | null): Promise<void> {
+  if (store !== undefined) {
+    try {
+      await store?.clear?.();
+    } catch {
+      /* best-effort cleanup */
+    }
+    return;
+  }
   if (typeof indexedDB === 'undefined') return;
   try {
     const db = await openSceneDb();
@@ -113,6 +147,106 @@ export async function clearSceneImageCache(): Promise<void> {
   } catch {
     /* best-effort cleanup */
   }
+}
+
+const IMAGE_DATA_URL_RE = /^data:(image\/[a-z0-9.+-]+);base64,([A-Za-z0-9+/=\s]+)$/i;
+
+export function isValidImageDataUrl(value: unknown): value is string {
+  return typeof value === 'string' && IMAGE_DATA_URL_RE.test(value);
+}
+
+/** Encode a Blob to a base64 Data URL (works in both browser and Node). */
+export async function blobToDataUrl(blob: Blob): Promise<string> {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  let binary = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  const type = blob.type && blob.type.startsWith('image/') ? blob.type : SCENE_IMAGE_TYPE;
+  return `data:${type};base64,${btoa(binary)}`;
+}
+
+/** Decode an image Data URL back to a Blob, or null if malformed. */
+export function dataUrlToBlob(dataUrl: string): Blob | null {
+  const m = IMAGE_DATA_URL_RE.exec(dataUrl);
+  if (!m) return null;
+  try {
+    const mime = m[1].toLowerCase();
+    const binary = atob(m[2].replace(/\s+/g, ''));
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    return new Blob([bytes], { type: mime });
+  } catch {
+    return null;
+  }
+}
+
+export interface SceneImageCacheStats {
+  count: number;
+  totalBytes: number;
+}
+
+/** Count cached local palace scene images and sum their byte size (never throws). */
+export async function getSceneImageCacheStats(
+  store: SceneBlobStore | null = idbSceneStore(),
+): Promise<SceneImageCacheStats> {
+  if (!store?.entries) return { count: 0, totalBytes: 0 };
+  try {
+    const rows = await store.entries();
+    let totalBytes = 0;
+    for (const [, blob] of rows) {
+      totalBytes += blob.size;
+    }
+    return { count: rows.length, totalBytes };
+  } catch {
+    return { count: 0, totalBytes: 0 };
+  }
+}
+
+/** Export all cached local palace scene blobs as base64 Data URLs for V2 offline backup. */
+export async function exportSceneImagesAsDataUrls(
+  store: SceneBlobStore | null = idbSceneStore(),
+): Promise<{ images: Record<string, string>; count: number; totalBytes: number }> {
+  if (!store?.entries) return { images: {}, count: 0, totalBytes: 0 };
+  try {
+    const rows = await store.entries();
+    const images: Record<string, string> = {};
+    let totalBytes = 0;
+    for (const [id, blob] of rows) {
+      if (!blob.size) continue;
+      images[id] = await blobToDataUrl(blob);
+      totalBytes += blob.size;
+    }
+    return { images, count: Object.keys(images).length, totalBytes };
+  } catch {
+    return { images: {}, count: 0, totalBytes: 0 };
+  }
+}
+
+/** Restore Data URL images into IndexedDB and mark matching confirmed scenes as locally cached. */
+export async function importSceneImagesFromDataUrls(
+  images: Record<string, string> | undefined,
+  store: SceneBlobStore | null = idbSceneStore(),
+  storage: StorageLike | null = defaultStorage(),
+): Promise<number> {
+  await clearSceneImageCache(store);
+  if (!store || !images) return 0;
+  let restored = 0;
+  for (const [id, dataUrl] of Object.entries(images)) {
+    const blob = dataUrlToBlob(dataUrl);
+    if (!blob || !blob.size) continue;
+    try {
+      await store.put(id, blob);
+      updateSceneRecord(id, { localCached: true }, storage);
+      restored += 1;
+    } catch {
+      /* ignore individual write errors */
+    }
+  }
+  return restored;
 }
 
 /** Scale (w, h) so the longest edge is ≤ max; never upscales. */

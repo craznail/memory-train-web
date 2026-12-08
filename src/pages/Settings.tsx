@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { Layout } from '../components/Layout';
 import { PWAInstallButton } from '../components/PWAInstallButton';
 import {
@@ -14,10 +14,12 @@ import {
   type ResolvedImageGenPrefs,
 } from '../lib/imageGen';
 import {
+  MAX_RECOMMENDED_IMAGE_BYTES,
   backupFilename,
   clearTrainingData,
-  exportTrainingBackup,
-  importTrainingBackup,
+  exportTrainingBackupWithImages,
+  formatBytesCompact,
+  importTrainingBackupWithImages,
   parseBackupJson,
   summarizeTrainingData,
   type TrainingBackup,
@@ -36,7 +38,22 @@ import {
   saveAudiencePack,
   type AudiencePack,
 } from '../lib/audiencePrefs';
-import { clearSceneImageCache } from '../lib/sceneImageCache';
+import {
+  clearSceneImageCache,
+  getSceneImageCacheStats,
+  type SceneImageCacheStats,
+} from '../lib/sceneImageCache';
+import {
+  loadPracticeInterferenceTimerEnabled,
+  savePracticeInterferenceTimerEnabled,
+} from '../lib/interferencePrefs';
+import { loadActiveRecallEnabled, saveActiveRecallEnabled } from '../lib/recallPrefs';
+import {
+  applyFontScale,
+  loadFontScale,
+  saveFontScale,
+  type FontScale,
+} from '../lib/fontScalePrefs';
 
 function EyeOpenIcon() {
   return (
@@ -72,6 +89,8 @@ interface PendingImport {
   backup: TrainingBackup;
   summary: TrainingSummary;
   keyCount: number;
+  imageCount: number;
+  sourceVersion: 1 | 2;
 }
 
 export function Settings() {
@@ -94,16 +113,38 @@ export function Settings() {
   const [dailyCount, setDailyCount] = useState(() => getDailyCount());
   const [savedFlash, setSavedFlash] = useState(false);
 
-  // Playback rate & audience pack preferences
+  // Playback rate, audience pack, interference countdown, active recall & font scale preferences
   const [playbackRate, setPlaybackRate] = useState<PlaybackRate>(() => loadPlaybackRate());
   const [audiencePack, setAudiencePack] = useState<AudiencePack>(() => loadAudiencePack());
+  const [practiceIntfTimer, setPracticeIntfTimer] = useState<boolean>(() =>
+    loadPracticeInterferenceTimerEnabled(),
+  );
+  const [activeRecall, setActiveRecall] = useState<boolean>(() => loadActiveRecallEnabled());
+  const [fontScale, setFontScale] = useState<FontScale>(() => loadFontScale());
 
   // Training data backup & reset state
   const [summary, setSummary] = useState<TrainingSummary>(() => summarizeTrainingData());
+  const [imageStats, setImageStats] = useState<SceneImageCacheStats>({ count: 0, totalBytes: 0 });
+  const [backupBusy, setBackupBusy] = useState(false);
   const [backupMsg, setBackupMsg] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
   const [pendingImport, setPendingImport] = useState<PendingImport | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    let alive = true;
+    getSceneImageCacheStats().then((stats) => {
+      if (alive) setImageStats(stats);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const refreshImageStats = async () => {
+    const stats = await getSceneImageCacheStats();
+    setImageStats(stats);
+  };
 
   const onPlaybackRateChange = (rate: PlaybackRate) => {
     setPlaybackRate(rate);
@@ -113,6 +154,24 @@ export function Settings() {
   const onAudiencePackChange = (pack: AudiencePack) => {
     setAudiencePack(pack);
     saveAudiencePack(pack);
+  };
+
+  const onTogglePracticeIntfTimer = () => {
+    const next = !practiceIntfTimer;
+    setPracticeIntfTimer(next);
+    savePracticeInterferenceTimerEnabled(next);
+  };
+
+  const onToggleActiveRecall = () => {
+    const next = !activeRecall;
+    setActiveRecall(next);
+    saveActiveRecallEnabled(next);
+  };
+
+  const onFontScaleChange = (next: FontScale) => {
+    setFontScale(next);
+    saveFontScale(next);
+    applyFontScale(next);
   };
 
   const configured = isConfigured(savedPrefs);
@@ -141,22 +200,36 @@ export function Settings() {
     setDailyCount(getDailyCount());
   };
 
-  const onExportBackup = () => {
+  const onExportBackup = async (includeImages = true) => {
     setConfirmClear(false);
     setPendingImport(null);
-    const now = new Date();
-    const payload = exportTrainingBackup(undefined, now);
-    const json = JSON.stringify(payload, null, 2);
-    const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = backupFilename(now);
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    setBackupMsg({ kind: 'ok', text: `已导出 ${backupFilename(now)}（不含 API Key）` });
+    setBackupBusy(true);
+    try {
+      const now = new Date();
+      const { backup, imageCount } = await exportTrainingBackupWithImages(undefined, now, {
+        includeImages,
+      });
+      const json = JSON.stringify(backup, null, 2);
+      const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = backupFilename(now);
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      const imgSuffix =
+        imageCount > 0 ? `，含 ${imageCount} 张宫殿本地图` : includeImages ? '' : '（仅记录，不含图）';
+      setBackupMsg({
+        kind: 'ok',
+        text: `已导出 ${backupFilename(now)}${imgSuffix}（不含 API Key）`,
+      });
+    } catch {
+      setBackupMsg({ kind: 'error', text: '导出备份失败，请重试' });
+    } finally {
+      setBackupBusy(false);
+    }
   };
 
   const onSelectImportFile = async (e: ChangeEvent<HTMLInputElement>) => {
@@ -178,6 +251,8 @@ export function Settings() {
         backup: res.backup,
         summary: res.summary,
         keyCount: res.keyCount,
+        imageCount: res.imageCount,
+        sourceVersion: res.sourceVersion,
       });
     } catch {
       setPendingImport(null);
@@ -185,14 +260,31 @@ export function Settings() {
     }
   };
 
-  const onConfirmImport = () => {
+  const onConfirmImport = async () => {
     if (!pendingImport) return;
-    importTrainingBackup(pendingImport.backup);
-    setPlaybackRate(loadPlaybackRate());
-    setAudiencePack(loadAudiencePack());
-    setSummary(summarizeTrainingData());
-    setPendingImport(null);
-    setBackupMsg({ kind: 'ok', text: '训练数据已恢复，返回首页即可查看最新记录' });
+    setBackupBusy(true);
+    try {
+      const { imageCount } = await importTrainingBackupWithImages(pendingImport.backup);
+      setPlaybackRate(loadPlaybackRate());
+      setAudiencePack(loadAudiencePack());
+      setPracticeIntfTimer(loadPracticeInterferenceTimerEnabled());
+      setActiveRecall(loadActiveRecallEnabled());
+      const restoredScale = loadFontScale();
+      setFontScale(restoredScale);
+      applyFontScale(restoredScale);
+      setSummary(summarizeTrainingData());
+      await refreshImageStats();
+      setPendingImport(null);
+      const imgText = imageCount > 0 ? `及 ${imageCount} 张宫殿本地图` : '';
+      setBackupMsg({
+        kind: 'ok',
+        text: `训练数据${imgText}已恢复，返回首页即可查看最新记录`,
+      });
+    } catch {
+      setBackupMsg({ kind: 'error', text: '恢复备份失败，请重试' });
+    } finally {
+      setBackupBusy(false);
+    }
   };
 
   const onConfirmClearTraining = async () => {
@@ -200,7 +292,13 @@ export function Settings() {
     await clearSceneImageCache();
     setPlaybackRate(loadPlaybackRate());
     setAudiencePack(loadAudiencePack());
+    setPracticeIntfTimer(loadPracticeInterferenceTimerEnabled());
+    setActiveRecall(loadActiveRecallEnabled());
+    const resetScale = loadFontScale();
+    setFontScale(resetScale);
+    applyFontScale(resetScale);
     setSummary(summarizeTrainingData());
+    await refreshImageStats();
     setConfirmClear(false);
     setPendingImport(null);
     setBackupMsg({ kind: 'ok', text: '已清空本机训练数据（生图 API Key 配置已保留）' });
@@ -261,6 +359,76 @@ export function Settings() {
             </button>
           ))}
         </div>
+
+        <div className="settings-toggle-row" data-testid="settings-interference-timer">
+          <div className="settings-toggle-copy">
+            <strong>练习抗干扰倒计时</strong>
+            <span className="muted">
+              开启后在练听力与今日训练的抗干扰环节限时 10 秒（儿童模式 15 秒）；正式测听力始终开启
+            </span>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={practiceIntfTimer}
+            aria-label="练习抗干扰倒计时"
+            data-testid="interference-timer-toggle"
+            className={`settings-toggle-btn press${practiceIntfTimer ? ' is-on' : ''}`}
+            onClick={onTogglePracticeIntfTimer}
+          >
+            {practiceIntfTimer ? '已开启' : '已关闭'}
+          </button>
+        </div>
+        <div className="settings-toggle-row" data-testid="settings-active-recall">
+          <div className="settings-toggle-copy">
+            <strong>主动回忆模式（进阶）</strong>
+            <span className="muted">
+              开启后在练听力、今日训练与错题复听中先隐藏四个选项，凭记忆主动提取后再核对
+            </span>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={activeRecall}
+            aria-label="主动回忆模式"
+            data-testid="active-recall-toggle"
+            className={`settings-toggle-btn press${activeRecall ? ' is-on' : ''}`}
+            onClick={onToggleActiveRecall}
+          >
+            {activeRecall ? '已开启' : '已关闭'}
+          </button>
+        </div>
+      </section>
+
+      <section className="card stack" aria-label="显示与无障碍" data-testid="settings-accessibility">
+        <div>
+          <div style={{ fontWeight: 700 }}>显示与无障碍</div>
+          <p className="muted" style={{ marginTop: 4 }}>
+            支持大字护眼阅读与双指缩放；电脑端作答支持键盘 1–4 选选项、Enter 确认、Space 播放
+          </p>
+        </div>
+        <div className="level-switch" role="radiogroup" aria-label="字体大小">
+          <button
+            type="button"
+            role="radio"
+            aria-checked={fontScale === 'standard'}
+            className={fontScale === 'standard' ? 'level-seg is-active' : 'level-seg'}
+            onClick={() => onFontScaleChange('standard')}
+            data-testid="font-scale-standard"
+          >
+            标准字号
+          </button>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={fontScale === 'large'}
+            className={fontScale === 'large' ? 'level-seg is-active' : 'level-seg'}
+            onClick={() => onFontScaleChange('large')}
+            data-testid="font-scale-large"
+          >
+            大字（护眼）
+          </button>
+        </div>
       </section>
 
       <PWAInstallButton variant="section" />
@@ -275,7 +443,7 @@ export function Settings() {
             fontWeight: 700,
             padding: '4px 10px',
             borderRadius: 999,
-            background: configured ? 'var(--color-success-soft)' : '#F7EEE4',
+            background: configured ? 'var(--color-success-soft)' : 'var(--color-surface-muted)',
             color: configured ? 'var(--color-success)' : 'var(--color-text-secondary)',
           }}
         >
@@ -424,18 +592,49 @@ export function Settings() {
           </div>
         </div>
 
+        <div className="backup-image-note" data-testid="backup-image-note">
+          {imageStats.count > 0
+            ? `已缓存 ${imageStats.count} 张宫殿本地图（约 ${formatBytesCompact(imageStats.totalBytes)}），导出备份时将无损打包，换机导入可直接恢复`
+            : 'V2 备份协议已启用：如有宫殿本地图将自动随备份文件一起打包，兼容旧版 V1 备份导入'}
+        </div>
+
+        {imageStats.totalBytes > MAX_RECOMMENDED_IMAGE_BYTES && (
+          <div className="backup-warn" role="note" data-testid="backup-size-warning">
+            本地宫殿图片体积超过 5 MB，导出完整备份文件可能较大；也可选择「仅导出记录（不含图）」。
+          </div>
+        )}
+
         <div className="btn-pair">
-          <button type="button" className="btn-primary" onClick={onExportBackup}>
-            导出备份
+          <button
+            type="button"
+            className="btn-primary"
+            disabled={backupBusy}
+            onClick={() => onExportBackup(true)}
+          >
+            {backupBusy ? '正在处理…' : imageStats.count > 0 ? '导出备份（含图）' : '导出备份'}
           </button>
           <button
             type="button"
             className="btn-secondary"
+            disabled={backupBusy}
             onClick={() => fileInputRef.current?.click()}
           >
             导入恢复
           </button>
         </div>
+
+        {imageStats.count > 0 && (
+          <button
+            type="button"
+            className="backup-lite-btn"
+            disabled={backupBusy}
+            data-testid="backup-export-lite"
+            onClick={() => onExportBackup(false)}
+          >
+            仅导出记录（不含宫殿图片）
+          </button>
+        )}
+
         <input
           ref={fileInputRef}
           type="file"
@@ -449,10 +648,12 @@ export function Settings() {
           <div className="backup-confirm" role="region" aria-label="确认导入备份">
             <div className="backup-confirm-t">确认恢复「{pendingImport.fileName}」？</div>
             <p className="muted">
-              将覆盖本机训练数据（含 {pendingImport.summary.testCount} 条测验、{pendingImport.summary.checkedDays} 天打卡、{pendingImport.summary.wrongCount} 道错题、{pendingImport.summary.sceneCount} 张宫殿画面），不影响 API Key 配置。
+              将覆盖本机训练数据（含 {pendingImport.summary.testCount} 条测验、{pendingImport.summary.checkedDays} 天打卡、{pendingImport.summary.wrongCount} 道错题、{pendingImport.summary.sceneCount} 张宫殿画面
+              {pendingImport.imageCount > 0 ? `，含 ${pendingImport.imageCount} 张离线原图` : ''}
+              ），不影响 API Key 配置。
             </p>
             <div className="btn-pair">
-              <button type="button" className="btn-primary" onClick={onConfirmImport}>
+              <button type="button" className="btn-primary" disabled={backupBusy} onClick={onConfirmImport}>
                 确认恢复
               </button>
               <button type="button" className="btn-secondary" onClick={() => setPendingImport(null)}>

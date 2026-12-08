@@ -1,3 +1,6 @@
+import type { Paper } from '../types';
+import type { ResolvedWrongItem } from '../lib/wrongBook';
+
 export interface PalaceSite {
   id: string;
   name: string;
@@ -28,3 +31,19 @@ export const PALACE_POINTS: PalacePoint[] = [
 ];
 
 export const MAX_PER_SITE = 2;
+
+export function palacePointsFromPaper(paper: Paper): PalacePoint[] {
+  return paper.chunks.slice(0, 6).map((c, idx) => ({
+    id: `${paper.id}-c${idx}`,
+    label: c.label,
+    text: c.text,
+  }));
+}
+
+export function palacePointsFromWrongBook(entries: readonly ResolvedWrongItem[]): PalacePoint[] {
+  return entries.slice(0, 6).map((e) => ({
+    id: `wb-${e.item.questionId}`,
+    label: e.question.category,
+    text: e.question.answer,
+  }));
+}

@@ -14,9 +14,11 @@ import wrong1x from '../assets/illustrations/elephant-wrong@1x.webp';
 import wrong2x from '../assets/illustrations/elephant-wrong@2x.webp';
 import { isAnswerCorrect } from '../lib/scoring';
 import { recordReviewAnswer } from '../lib/records';
-import { playPassage, stopPlayback, type PlayStatus } from '../lib/audio';
+import { playPassage, readingDurationSec, stopPlayback, type PlayStatus } from '../lib/audio';
 import { estimateDurationMs } from '../lib/coach';
 import { loadPlaybackRate, savePlaybackRate, type PlaybackRate } from '../lib/playbackPrefs';
+import { loadActiveRecallEnabled, saveActiveRecallEnabled } from '../lib/recallPrefs';
+import { useSessionShortcuts } from '../hooks/useSessionShortcuts';
 import {
   MASTER_STREAK,
   WRONG_BOOK_CATEGORIES,
@@ -208,12 +210,39 @@ function Replay({ cat, qid }: { cat: QuestionCategory | null; qid: string | null
 
 function usePassagePlayer(text: string, audioUrl: string | undefined, playbackRate: PlaybackRate) {
   const [playedOnce, setPlayedOnce] = useState(false);
+  const [replayCount, setReplayCount] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [status, setStatus] = useState<PlayStatus>('idle');
   const [progress, setProgress] = useState(0);
-  useEffect(() => () => stopPlayback(), []);
-  const play = () => {
+  const [audioFailed, setAudioFailed] = useState(false);
+  const [readingFallback, setReadingFallback] = useState(false);
+  const [readingTotalSec, setReadingTotalSec] = useState(0);
+  const [readingRemainingSec, setReadingRemainingSec] = useState(0);
+  const readingTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const clearReadingTimer = () => {
+    if (readingTimerRef.current) {
+      clearInterval(readingTimerRef.current);
+      readingTimerRef.current = null;
+    }
+  };
+
+  useEffect(
+    () => () => {
+      stopPlayback();
+      clearReadingTimer();
+    },
+    [],
+  );
+
+  const play = (isRetry = false) => {
     if (playing) return;
+    clearReadingTimer();
+    if (playedOnce && !isRetry) {
+      setReplayCount((c) => c + 1);
+    }
+    setAudioFailed(false);
+    setReadingFallback(false);
     setPlaying(true);
     setStatus('loading');
     setProgress(0);
@@ -224,14 +253,64 @@ function usePassagePlayer(text: string, audioUrl: string | undefined, playbackRa
       playbackRate,
       onStatus: setStatus,
       onProgress: setProgress,
+      onFallbackRequired: () => {
+        setPlaying(false);
+        setAudioFailed(true);
+      },
       onEnd: () => {
         setProgress(1);
         setPlaying(false);
+        setAudioFailed(false);
         setPlayedOnce(true);
       },
     });
   };
-  return { playedOnce, playing, status, progress, play };
+
+  const finishTimedReading = () => {
+    clearReadingTimer();
+    setReadingFallback(false);
+    setAudioFailed(false);
+    setPlaying(false);
+    setStatus('ended');
+    setProgress(1);
+    setPlayedOnce(true);
+  };
+
+  const startTimedReading = () => {
+    stopPlayback();
+    clearReadingTimer();
+    const total = readingDurationSec(text);
+    setAudioFailed(false);
+    setPlaying(false);
+    setReadingFallback(true);
+    setReadingTotalSec(total);
+    setReadingRemainingSec(total);
+
+    const endAt = Date.now() + total * 1000;
+    readingTimerRef.current = setInterval(() => {
+      const leftMs = endAt - Date.now();
+      if (leftMs <= 0) {
+        finishTimedReading();
+      } else {
+        setReadingRemainingSec(Math.ceil(leftMs / 1000));
+      }
+    }, 200);
+  };
+
+  return {
+    playedOnce,
+    replayCount,
+    playing,
+    status,
+    progress,
+    audioFailed,
+    readingFallback,
+    readingTotalSec,
+    readingRemainingSec,
+    play,
+    startTimedReading,
+    finishTimedReading,
+  };
 }
 
 interface Result {
@@ -257,17 +336,28 @@ function ReplayQuestion({
   const [value, setValue] = useState('');
   const [result, setResult] = useState<Result | null>(null);
   const [playbackRate, setPlaybackRate] = useState<PlaybackRate>(() => loadPlaybackRate());
+  const [activeRecall, setActiveRecall] = useState<boolean>(() => loadActiveRecallEnabled());
+  const [recallMode, setRecallMode] = useState<'recall' | 'choices' | 'self-check'>('recall');
   const onPlaybackRateChange = (rate: PlaybackRate) => {
     setPlaybackRate(rate);
     savePlaybackRate(rate);
   };
+  const onToggleActiveRecall = () => {
+    const next = !activeRecall;
+    setActiveRecall(next);
+    saveActiveRecallEnabled(next);
+    if (next) setRecallMode('recall');
+  };
   const player = usePassagePlayer(paper.passage, paper.audioUrl, playbackRate);
   const statusRef = useRef<HTMLDivElement>(null);
 
-  const submit = () => {
-    if (result || !value.trim()) return;
-    const correct = isAnswerCorrect(value, q.answer);
-    const outcome = recordQuestionResult(paper, q, correct, 'review');
+  const submit = (overrideValue?: string) => {
+    const effective = typeof overrideValue === 'string' ? overrideValue : value;
+    if (result || !effective.trim()) return;
+    const correct = isAnswerCorrect(effective, q.answer);
+    const outcome = recordQuestionResult(paper, q, correct, 'review', new Date(), {
+      replayed: player.replayCount > 0,
+    });
     // 学习记录 (#18): replayed questions add up within the day (3 distinct = check-in).
     recordReviewAnswer(q.id);
     setResult({ outcome, correct, remaining: wrongBookCount() });
@@ -275,6 +365,18 @@ function ReplayQuestion({
   useEffect(() => {
     if (result) statusRef.current?.scrollIntoView({ block: 'nearest' });
   }, [result]);
+
+  const useRecallFlow = Boolean(activeRecall && q.choices && !result);
+  const showingChoices = Boolean(q.choices && !result && (!useRecallFlow || recallMode === 'choices'));
+
+  useSessionShortcuts({
+    enabled: true,
+    choices: showingChoices ? q.choices : undefined,
+    onSelectChoice: showingChoices ? setValue : undefined,
+    onConfirm: result ? onNext : value.trim() ? () => submit() : undefined,
+    onPlay: !player.playing && !result ? () => player.play(false) : undefined,
+    allowEnterInInput: !result && Boolean(value.trim()),
+  });
 
   const n = result ? (result.outcome.event === 'mastered' ? MASTER_STREAK : result.outcome.item?.streak ?? 0) : item.streak;
   const copy = result ? feedbackCopy(result.outcome.event, result.correct, q.answer) : null;
@@ -304,14 +406,36 @@ function ReplayQuestion({
         progress={player.progress}
         playbackRate={playbackRate}
         onPlaybackRateChange={onPlaybackRateChange}
-        onPlay={player.play}
-        onReplay={player.play}
+        onPlay={() => player.play(false)}
+        onReplay={() => player.play(false)}
         replaying={player.playing}
+        audioFailed={player.audioFailed}
+        onRetryAudio={() => player.play(true)}
+        onStartReading={player.startTimedReading}
+        readingFallback={player.readingFallback}
+        readingPassage={paper.passage}
+        readingRemainingSec={player.readingRemainingSec}
+        readingTotalSec={player.readingTotalSec}
+        onFinishReading={player.finishTimedReading}
         img1x={hero1x}
         img2x={hero2x}
       />
 
-      <div className="v2-q-title">{q.prompt}</div>
+      <div className="wb-q-header">
+        <div className="v2-q-title">{q.prompt}</div>
+        {q.choices && !result && (
+          <button
+            type="button"
+            role="switch"
+            aria-checked={activeRecall}
+            className={`recall-chip${activeRecall ? ' is-on' : ''}`}
+            onClick={onToggleActiveRecall}
+            data-testid="wrongbook-active-recall-toggle"
+          >
+            主动回忆：{activeRecall ? '开' : '关'}
+          </button>
+        )}
+      </div>
 
       {result ? (
         q.choices ? (
@@ -332,6 +456,74 @@ function ReplayQuestion({
         ) : (
           <input className="input-field" value={value} disabled aria-label={q.prompt} readOnly />
         )
+      ) : useRecallFlow && recallMode === 'recall' ? (
+        <div className="card stack active-recall-box" style={{ gap: 10 }} data-testid="wb-active-recall-box">
+          <div className="active-recall-hint">
+            主动回忆模式已开启：先不看选项，凭记忆输入或回想答案
+          </div>
+          <input
+            className="input-field"
+            value={value}
+            placeholder="输入你记到的关键词（或点击下方展开选项核对）"
+            aria-label={q.prompt}
+            onChange={(e) => setValue(e.target.value)}
+          />
+          <div className="active-recall-actions">
+            <button
+              type="button"
+              className="btn-secondary active-recall-btn"
+              onClick={() => {
+                if (q.choices && value && !q.choices.includes(value)) setValue('');
+                setRecallMode('choices');
+              }}
+            >
+              我想好了，展开选项核对
+            </button>
+            <button
+              type="button"
+              className="active-recall-link"
+              onClick={() => setRecallMode('self-check')}
+            >
+              直接看答案自评
+            </button>
+          </div>
+        </div>
+      ) : useRecallFlow && recallMode === 'self-check' ? (
+        <div className="card stack active-recall-self" style={{ gap: 10 }}>
+          <div className="active-recall-ans">
+            <span className="muted">参考答案</span>
+            <strong>{q.answer}</strong>
+          </div>
+          <div className="btn-pair">
+            <button
+              type="button"
+              className="btn-primary"
+              onClick={() => {
+                setValue(q.answer);
+                submit(q.answer);
+              }}
+            >
+              我记住了
+            </button>
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => {
+                setValue('（自评未记住）');
+                submit('（自评未记住）');
+              }}
+            >
+              没记住
+            </button>
+          </div>
+          <button
+            type="button"
+            className="active-recall-link"
+            onClick={() => setRecallMode('choices')}
+          >
+            改为展开四个选项作答
+          </button>
+        </div>
       ) : q.choices ? (
         <ChoiceList question={q} value={value} onChange={setValue} />
       ) : (
@@ -366,12 +558,12 @@ function ReplayQuestion({
             {!isLast && <Chevron />}
           </button>
         </>
-      ) : (
-        <button type="button" className="btn-gradient btn-cta press" disabled={!value.trim()} onClick={submit}>
-          提交答案
+      ) : !(useRecallFlow && recallMode === 'self-check') ? (
+        <button type="button" className="btn-gradient btn-cta press" disabled={!value.trim()} onClick={() => submit()}>
+          {useRecallFlow && recallMode === 'recall' ? '提交回忆答案' : '提交答案'}
           <Chevron />
         </button>
-      )}
+      ) : null}
     </Layout>
   );
 }

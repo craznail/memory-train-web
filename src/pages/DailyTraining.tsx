@@ -23,6 +23,11 @@ import {
 } from '../lib/dailyTraining';
 import { loadPlaybackRate, savePlaybackRate, type PlaybackRate } from '../lib/playbackPrefs';
 import { getAudienceMeta } from '../lib/audiencePrefs';
+import { loadPracticedPaperIds } from '../lib/practiceProgress';
+import { interferenceTimeLimitSec } from '../lib/interference';
+import { loadPracticeInterferenceTimerEnabled } from '../lib/interferencePrefs';
+import { loadActiveRecallEnabled } from '../lib/recallPrefs';
+import { useSessionShortcuts } from '../hooks/useSessionShortcuts';
 
 function RoundSession({
   plan,
@@ -79,7 +84,9 @@ function RoundSession({
   const finishRound = () => {
     const records = gradeAnswers(paper, session.answers);
     const summary = summarizePractice(records);
-    setRoundFeedback(`本轮答对 ${summary.correct}/${summary.total} 题（不计分）`);
+    const replayNote =
+      session.replayCount > 0 ? ` · 本轮重听 ${session.replayCount} 次` : '';
+    setRoundFeedback(`本轮答对 ${summary.correct}/${summary.total} 题（不计分${replayNote}）`);
     const answered = records.filter((r) => !r.missed);
     const next = markRoundDone(plan, roundIndex, {
       answered: answered.length,
@@ -91,10 +98,20 @@ function RoundSession({
     advanceTimerRef.current = setTimeout(() => onRoundComplete(next), 800);
   };
 
-  const onNext = () => {
+  const activeRecall = useMemo(() => loadActiveRecallEnabled(), []);
+
+  const onNext = (overrideValue?: string) => {
+    const effective = typeof overrideValue === 'string' ? overrideValue : value;
     if (!feedbackMode) {
-      if (q && value.trim()) {
-        const outcome = recordQuestionResult(paper, q, isAnswerCorrect(value, q.answer), 'daily');
+      if (q && effective.trim()) {
+        const outcome = recordQuestionResult(
+          paper,
+          q,
+          isAnswerCorrect(effective, q.answer),
+          'daily',
+          new Date(),
+          { replayed: session.replayCount > 0 },
+        );
         setWrongBookHint(wrongBookHintForEvent(outcome.event));
       }
       setFeedbackMode(true);
@@ -108,6 +125,22 @@ function RoundSession({
       session.nextQuestion();
     }
   };
+
+  useSessionShortcuts({
+    enabled: session.phase === 'ready' || session.phase === 'answering',
+    choices:
+      session.phase === 'answering' && !feedbackMode && !activeRecall ? q?.choices : undefined,
+    onSelectChoice:
+      session.phase === 'answering' && !feedbackMode && q
+        ? (choice) => session.setAnswer(q.id, choice)
+        : undefined,
+    onConfirm:
+      session.phase === 'answering' && (feedbackMode || Boolean(value.trim()))
+        ? () => onNext()
+        : undefined,
+    onPlay: session.phase === 'ready' ? () => session.startPlay(false) : undefined,
+    allowEnterInInput: session.phase === 'answering' && !feedbackMode && Boolean(value.trim()),
+  });
 
   return (
     <>
@@ -139,6 +172,14 @@ function RoundSession({
           onPlay={() => session.startPlay(false)}
           onReplay={session.listenAgain}
           replaying={session.listeningAgain}
+          audioFailed={session.audioFailed}
+          onRetryAudio={session.retryPlay}
+          onStartReading={session.startTimedReading}
+          readingFallback={session.readingFallback}
+          readingPassage={paper.passage}
+          readingRemainingSec={session.readingRemainingSec}
+          readingTotalSec={session.readingTotalSec}
+          onFinishReading={session.finishTimedReading}
           img1x={land1x}
           img2x={land2x}
         />
@@ -168,6 +209,11 @@ function RoundSession({
           value={session.interferenceInput}
           onChange={session.setInterferenceInput}
           onSubmit={session.submitInterference}
+          timeLimitSec={
+            loadPracticeInterferenceTimerEnabled()
+              ? interferenceTimeLimitSec(plan.audience ?? 'general')
+              : 0
+          }
         />
       )}
 
@@ -181,6 +227,7 @@ function RoundSession({
           showFeedback={feedbackMode}
           isCorrect={isAnswerCorrect(value, q.answer)}
           feedbackSub={wrongBookHint}
+          activeRecall={activeRecall}
           onNext={onNext}
         />
       )}
@@ -219,7 +266,7 @@ export function DailyTraining() {
   };
 
   const onRetry = () => {
-    const next = resetDailyPlanForRetry(plan);
+    const next = resetDailyPlanForRetry(plan, loadPracticedPaperIds());
     setPlan(next);
     setSessionKey((k) => k + 1);
   };
@@ -235,6 +282,11 @@ export function DailyTraining() {
           <div>
             <div className="daily-progress-t">
               今日进度 <strong>{doneCount}</strong>/{plan.rounds.length}
+              {(plan.retryCount ?? 0) > 0 && (
+                <span className="daily-retry-pill" data-testid="daily-retry-pill" style={{ marginLeft: 8 }}>
+                  今日第 {(plan.retryCount ?? 0) + 1} 组加练
+                </span>
+              )}
             </div>
             <div className="muted">
               {plan.date} · {getAudienceMeta(plan.audience ?? 'general').label} · 不改正式分

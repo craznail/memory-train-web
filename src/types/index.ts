@@ -96,6 +96,8 @@ export interface ScoreBreakdown {
   categoryStats?: CategoryStat[];
   /** Whether anti-interference math was answered correctly */
   interferencePassed?: boolean | null;
+  /** True when formal test used timed silent reading fallback due to unavailable audio/TTS */
+  readingModeFallback?: boolean;
 }
 
 export interface ScoreHistory {

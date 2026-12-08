@@ -97,7 +97,10 @@ export function Home() {
           fetchPriority="high"
         />
         <span className="home-hero-in">
-          <span className="serif home-hero-t">今日训练</span>
+          <span className="home-hero-title-row">
+            <span className="serif home-hero-t">今日训练</span>
+            <span className="home-hero-tag">每日 3 轮 · 自适应</span>
+          </span>
           <span className="home-hero-s">
             听一段语音，
             <br />
@@ -192,7 +195,7 @@ export function Home() {
       </section>
 
       <nav className="home-bottom enter" aria-label="更多">
-        <EntryCard to="/practice" icon={practiceIcon} title="练听力" subtitle="不改分" />
+        <EntryCard to="/practice" icon={practiceIcon} title="练听力" subtitle="自选难度 · 无限变式" />
         <EntryCard to="/report" icon={reportIcon} title="能力报告" subtitle="看看你的进步" />
         <EntryCard to="/settings" icon={settingsIcon} title="设置" subtitle="个性化你的训练体验" />
       </nav>
@@ -208,7 +211,7 @@ export function Home() {
         .home-hero {
           position: relative;
           display: block;
-          height: 186px;
+          min-height: 186px;
           border-radius: var(--radius-lg);
           overflow: hidden;
           box-shadow: var(--shadow-hero);
@@ -221,21 +224,36 @@ export function Home() {
           width: 100%;
           height: 100%;
           object-fit: cover;
-          object-position: center;
+          object-position: right center;
         }
-        /* text column: left 190px only, never over the elephant's head/face/headphones */
+        /* text column: left 208px only, never over the elephant's head/face/headphones */
         .home-hero-in {
           position: relative;
           display: flex;
           flex-direction: column;
           align-items: flex-start;
-          max-width: 190px;
-          padding: 16px 0 0 16px;
+          max-width: 214px;
+          padding: 15px 0 15px 16px;
           box-sizing: content-box;
         }
+        .home-hero-title-row {
+          display: inline-flex;
+          align-items: center;
+          flex-wrap: wrap;
+          gap: 6px;
+        }
+        .home-hero-tag {
+          font-size: 11px;
+          font-weight: 700;
+          padding: 2px 7px;
+          border-radius: var(--radius-pill);
+          background: rgba(255, 252, 247, 0.88);
+          color: var(--color-primary-text);
+          white-space: nowrap;
+        }
         .home-hero-t { font-size: var(--font-hero); line-height: 1.2; }
-        .home-hero-s { margin-top: 6px; font-size: var(--font-aux); line-height: 1.45; white-space: nowrap; }
-        .home-progress { display: flex; align-items: center; gap: 6px; margin-top: 8px; height: 22px; max-width: 190px; }
+        .home-hero-s { margin-top: 6px; font-size: var(--font-aux); line-height: 1.45; }
+        .home-progress { display: flex; align-items: center; gap: 6px; margin-top: 8px; min-height: 22px; max-width: 210px; flex-wrap: wrap; }
         .home-progress-n { font-size: 14px; font-weight: 700; color: var(--color-primary-text); min-width: 28px; white-space: nowrap; }
         .home-progress-n b { font-size: 20px; font-weight: 800; }
         .home-progress-track {

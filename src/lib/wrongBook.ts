@@ -39,6 +39,8 @@ export interface AnswerInput {
   category: QuestionCategory;
   source: AnswerSource;
   correct: boolean;
+  /** REQ-12: true when user replayed the passage before answering (correct answers won't advance mastery). */
+  replayed?: boolean;
   /** Device-local day, YYYY-MM-DD (see localDayKey). */
   day: string;
   /** ms epoch */
@@ -56,6 +58,8 @@ export type AnswerEvent =
   | 'mastered'
   /** correct, but a correct was already counted today → nothing changes */
   | 'duplicate-today'
+  /** correct after replaying audio → does not advance or reset streak */
+  | 'replayed-correct'
   /** correct and not in the book → nothing to do */
   | 'ignored';
 
@@ -82,6 +86,7 @@ export function applyAnswer(prev: WrongItem | undefined, a: AnswerInput): Answer
     };
   }
   if (!prev) return { item: null, event: 'ignored' };
+  if (a.replayed) return { item: prev, event: 'replayed-correct' };
   if (prev.lastCorrectDay === a.day) return { item: prev, event: 'duplicate-today' };
   const streak = prev.streak + 1;
   if (streak >= MASTER_STREAK) return { item: null, event: 'mastered' };
@@ -150,7 +155,7 @@ export function recordAnswer(a: AnswerInput): AnswerOutcome {
   const items = loadWrongItems();
   const prev = items.find((i) => i.questionId === a.questionId);
   const out = applyAnswer(prev, a);
-  if (out.event === 'ignored' || out.event === 'duplicate-today') return out;
+  if (out.event === 'ignored' || out.event === 'duplicate-today' || out.event === 'replayed-correct') return out;
   const rest = items.filter((i) => i.questionId !== a.questionId);
   saveWrongItems(out.item ? [...rest, out.item] : rest);
   return out;
@@ -163,6 +168,7 @@ export function recordQuestionResult(
   correct: boolean,
   source: AnswerSource,
   now: Date = new Date(),
+  opts?: { replayed?: boolean },
 ): AnswerOutcome {
   return recordAnswer({
     questionId: q.id,
@@ -170,6 +176,7 @@ export function recordQuestionResult(
     category: q.category,
     source,
     correct,
+    replayed: opts?.replayed,
     day: localDayKey(now),
     at: now.getTime(),
   });
@@ -281,6 +288,7 @@ export function wrongBookHintForEvent(event: AnswerEvent): string | null {
   if (event === 'added' || event === 'reset') return '已自动收入错题本';
   if (event === 'counted') return `错题本进度 1/${MASTER_STREAK}，明天再答对一次即移出`;
   if (event === 'mastered') return `连续答对 ${MASTER_STREAK} 次，已从错题本移出`;
+  if (event === 'replayed-correct') return '重听后答对了！下次一次听懂就会计入掌握进度';
   return null;
 }
 
@@ -298,6 +306,8 @@ export function feedbackCopy(event: AnswerEvent, correct: boolean, answer: strin
     case 'counted':
     case 'duplicate-today':
       return { title: '答对了！', sub: '已答对 1 次，明天再来一次' };
+    case 'replayed-correct':
+      return { title: '重听后答对了！', sub: '下次一次听懂就会计入掌握进度' };
     default:
       return { title: '答对了！', sub: '' };
   }

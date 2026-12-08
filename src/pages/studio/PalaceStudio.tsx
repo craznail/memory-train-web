@@ -4,12 +4,16 @@ import { StudioShell } from '../../components/StudioShell';
 import { PegPicture } from '../../components/PegPicture';
 import { SceneTray } from '../../components/SceneTray';
 import { useDisplayScenes } from '../../hooks/useDisplayScenes';
+import { papersForAudience } from '../../data/papers';
 import {
   MAX_PER_SITE,
   PALACE_POINTS,
+  palacePointsFromPaper,
+  palacePointsFromWrongBook,
   type PalacePoint,
   type PalaceSite,
 } from '../../data/palaceStudio';
+import { loadAudiencePack } from '../../lib/audiencePrefs';
 import {
   isCustomPalaceRoute,
   loadPalaceRoute,
@@ -23,8 +27,11 @@ import {
   sceneIdFromDrop,
   type ConfirmedScene,
 } from '../../lib/confirmedScenes';
+import { recordStudioDone } from '../../lib/records';
+import { loadResolvedWrongBook } from '../../lib/wrongBook';
 
 type Phase = 'route' | 'place' | 'walk' | 'done';
+type PointSource = 'default' | 'paper' | 'wrongbook';
 
 type Placements = Record<string, string[]>; // siteId -> pointIds
 
@@ -32,6 +39,8 @@ export function PalaceStudio() {
   const [phase, setPhase] = useState<Phase>('route');
   const [sites, setSites] = useState<PalaceSite[]>(() => loadPalaceRoute());
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [pointSource, setPointSource] = useState<PointSource>('default');
+  const [paperOffset, setPaperOffset] = useState(0);
   const [placements, setPlacements] = useState<Placements>({});
   const [selectedPoint, setSelectedPoint] = useState<string | null>(null);
   const [walkIdx, setWalkIdx] = useState(0);
@@ -46,7 +55,34 @@ export function PalaceStudio() {
   const [imagePlacements, setImagePlacements] = useState<Record<string, string>>({});
   const [selectedSceneId, setSelectedSceneId] = useState<string | null>(null);
 
+  const audiencePapers = useMemo(() => papersForAudience(loadAudiencePack()), []);
+  const wrongBookPoints = useMemo(
+    () => palacePointsFromWrongBook(loadResolvedWrongBook()),
+    [],
+  );
+
+  const activePaper = audiencePapers[paperOffset % audiencePapers.length];
+  const activePoints = useMemo<PalacePoint[]>(() => {
+    if (pointSource === 'paper' && activePaper) {
+      return palacePointsFromPaper(activePaper);
+    }
+    if (pointSource === 'wrongbook' && wrongBookPoints.length > 0) {
+      return wrongBookPoints;
+    }
+    return PALACE_POINTS;
+  }, [pointSource, activePaper, wrongBookPoints]);
+
   const allowedSceneIds = scenes.map((s) => s.id);
+
+  const switchPointSource = (next: PointSource) => {
+    if (next === 'wrongbook' && wrongBookPoints.length === 0) return;
+    if (next === 'paper' && pointSource === 'paper') {
+      setPaperOffset((n) => (n + 1) % audiencePapers.length);
+    }
+    setPointSource(next);
+    setPlacements({});
+    setSelectedPoint(null);
+  };
 
   const placeScene = (pegId: string, sceneId: string) => {
     setImagePlacements((prev) => placeConfirmedImage(prev, pegId, sceneId, allowedSceneIds));
@@ -57,7 +93,7 @@ export function PalaceStudio() {
     () => new Set(Object.values(placements).flat()),
     [placements],
   );
-  const pool = PALACE_POINTS.filter((p) => !placedIds.has(p.id));
+  const pool = activePoints.filter((p) => !placedIds.has(p.id));
   const placedCount = placedIds.size;
 
   const renameSite = (id: string, name: string) => {
@@ -98,7 +134,7 @@ export function PalaceStudio() {
 
   const pointsFor = (siteId: string): PalacePoint[] =>
     (placements[siteId] ?? [])
-      .map((id) => PALACE_POINTS.find((p) => p.id === id))
+      .map((id) => activePoints.find((p) => p.id === id))
       .filter(Boolean) as PalacePoint[];
 
   const startWalk = () => {
@@ -130,6 +166,7 @@ export function PalaceStudio() {
 
   const nextStation = () => {
     if (walkIdx >= sites.length - 1) {
+      recordStudioDone();
       setPhase('done');
       return;
     }
@@ -239,9 +276,42 @@ export function PalaceStudio() {
       <StudioShell title="宫殿工作台" step={2} total={4}>
         <div className="card stack">
           <div style={{ fontWeight: 700 }}>把要点放到位点</div>
+          <div className="studio-source-bar" data-testid="palace-source-switch">
+            <button
+              type="button"
+              className={`paper-chip${pointSource === 'default' ? ' is-active' : ''}`}
+              onClick={() => switchPointSource('default')}
+            >
+              默认示例
+            </button>
+            <button
+              type="button"
+              className={`paper-chip${pointSource === 'paper' ? ' is-active' : ''}`}
+              onClick={() => switchPointSource('paper')}
+              data-testid="palace-source-paper"
+            >
+              {pointSource === 'paper' ? '换一套听力卷' : '随机听力卷要点'}
+            </button>
+            <button
+              type="button"
+              className={`paper-chip${pointSource === 'wrongbook' ? ' is-active' : ''}`}
+              disabled={wrongBookPoints.length === 0}
+              onClick={() => switchPointSource('wrongbook')}
+              data-testid="palace-source-wrongbook"
+            >
+              {wrongBookPoints.length > 0
+                ? `我的错题本（${wrongBookPoints.length}）`
+                : '我的错题本（空）'}
+            </button>
+          </div>
           <p className="muted">
+            {pointSource === 'paper' && activePaper
+              ? `当前要点来自：${activePaper.title} · `
+              : pointSource === 'wrongbook'
+                ? '当前要点来自：我的错题本 · '
+                : ''}
             先点要点，再点位点（每点最多 {MAX_PER_SITE} 个）· 已放 {placedCount}/
-            {PALACE_POINTS.length}
+            {activePoints.length}
           </p>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             {sites.map((s) => {
@@ -415,7 +485,7 @@ export function PalaceStudio() {
               <p style={{ fontWeight: 700 }}>这里放了什么？</p>
               <p className="muted">多选你记得挂在这里的要点</p>
               <div className="stack" style={{ gap: 8 }}>
-                {PALACE_POINTS.map((p) => {
+                {activePoints.map((p) => {
                   const on = guess.includes(p.id);
                   return (
                     <button
@@ -465,7 +535,8 @@ export function PalaceStudio() {
                   <p>未选</p>
                 ) : (
                   guess.map((id) => {
-                    const p = PALACE_POINTS.find((x) => x.id === id)!;
+                    const p = activePoints.find((x) => x.id === id);
+                    if (!p) return null;
                     const hit = truthIds.has(id);
                     return (
                       <div
@@ -493,17 +564,11 @@ export function PalaceStudio() {
   return (
     <StudioShell title="宫殿工作台" step={4} total={4}>
       <div className="card stack" style={{ textAlign: 'center', padding: 24 }}>
-        <div
-          style={{
-            display: 'inline-block',
-            padding: '10px 16px',
-            borderRadius: 999,
-            background: 'var(--color-success-soft)',
-            color: 'var(--color-success)',
-            fontWeight: 800,
-          }}
-        >
-          宫殿热身完成
+        <div className="studio-done-row">
+          <span className="studio-done-pill">宫殿热身完成</span>
+          <span className="studio-checkin-badge" data-testid="studio-checkin-badge">
+            ✓ 已计入今日打卡
+          </span>
         </div>
         <div style={{ fontSize: 36, fontWeight: 800, color: 'var(--color-primary)' }}>
           {rate}%

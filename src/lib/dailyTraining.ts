@@ -2,6 +2,7 @@ import { papersForAudience } from '../data/papers';
 import type { Paper, PaperLevel } from '../types';
 import { loadAudiencePack, type AudiencePack } from './audiencePrefs';
 import { loadScoreHistory } from './storage';
+import { createVariantSeed, generateVariantPaper } from './variantPaper';
 
 export type DailyDifficultyTier = 'foundation' | 'starter' | 'standard' | 'challenge';
 
@@ -34,6 +35,8 @@ export interface DailyPlan {
   tierNote?: string;
   /** Audience pack active when this plan was built. */
   audience?: AudiencePack;
+  /** Number of extra retry groups started today (0 or undefined = first group). */
+  retryCount?: number;
 }
 
 const PREFIX = 'memory-train-daily-';
@@ -86,6 +89,13 @@ export function resolveDailyTier(latestScore: number | null | undefined): DailyT
     levels: ['easy', 'medium', 'hard'],
     interferenceSlots: 2,
   };
+}
+
+function tierConfigFor(tier: DailyDifficultyTier): Pick<DailyTierInfo, 'levels' | 'interferenceSlots'> {
+  if (tier === 'foundation') return { levels: ['easy', 'easy', 'medium'], interferenceSlots: 1 };
+  if (tier === 'challenge') return { levels: ['medium', 'hard', 'hard'], interferenceSlots: 2 };
+  if (tier === 'standard') return { levels: ['easy', 'medium', 'hard'], interferenceSlots: 2 };
+  return { levels: ['easy', 'medium', 'medium'], interferenceSlots: 1 };
 }
 
 function shuffle<T>(list: readonly T[]): T[] {
@@ -170,7 +180,11 @@ export function loadOrCreateDailyPlan(): DailyPlan {
 }
 
 export function saveDailyPlan(plan: DailyPlan): void {
-  localStorage.setItem(storageKey(plan.date), JSON.stringify(plan));
+  try {
+    localStorage.setItem(storageKey(plan.date), JSON.stringify(plan));
+  } catch {
+    /* ignore quota errors */
+  }
 }
 
 export function markRoundDone(
@@ -193,13 +207,73 @@ export function markRoundDone(
   return next;
 }
 
-/** Same-day retry: reset done flags, keep paper assignment */
-export function resetDailyPlanForRetry(plan: DailyPlan): DailyPlan {
+/**
+ * Same-day retry ("再练一组"): draw 3 fresh papers for the same tier & audience,
+ * avoiding the just-finished rounds (and preferring unpracticed papers).
+ * When the static pool for a level is exhausted, fill with deterministic variant papers.
+ */
+export function resetDailyPlanForRetry(
+  plan: DailyPlan,
+  practicedIds: readonly string[] = [],
+): DailyPlan {
+  const audience = plan.audience ?? loadAudiencePack();
+  const fallbackTier = resolveDailyTier(loadScoreHistory().latest?.overall ?? null);
+  const tier = plan.tier ?? fallbackTier.tier;
+  const { levels, interferenceSlots } = tierConfigFor(tier);
+  const bank = papersForAudience(audience);
+
+  const justFinished = new Set(plan.rounds.map((r) => r.paperId));
+  const practicedSet = new Set(practicedIds);
+  const used = new Set<string>();
+  const picked: Paper[] = [];
+  let prevSeed: number | undefined;
+
+  for (const level of levels) {
+    const levelPool = shuffle(bank.filter((p) => p.level === level));
+    // Priority: 1) not just finished & not previously practiced -> 2) not just finished -> 3) fresh variant paper
+    const candidate =
+      levelPool.find((p) => !used.has(p.id) && !justFinished.has(p.id) && !practicedSet.has(p.id)) ??
+      levelPool.find((p) => !used.has(p.id) && !justFinished.has(p.id));
+
+    if (candidate) {
+      used.add(candidate.id);
+      picked.push(candidate);
+    } else {
+      const seed = createVariantSeed(prevSeed);
+      prevSeed = seed;
+      const variant = generateVariantPaper(level, seed, audience);
+      used.add(variant.id);
+      picked.push(variant);
+    }
+  }
+
+  let remainingInterference = interferenceSlots;
+  const rounds: DailyRound[] = picked.map((p) => {
+    const canInterfere = Boolean(p.withInterference && p.interference);
+    const enable = canInterfere && remainingInterference > 0;
+    if (enable) remainingInterference -= 1;
+    return {
+      paperId: p.id,
+      withInterference: enable,
+      done: false,
+    };
+  });
+
+  if (!rounds.some((r) => r.withInterference)) {
+    const idx = picked.findIndex((p) => p.withInterference && p.interference);
+    if (idx >= 0) rounds[idx].withInterference = true;
+  }
+
   const next: DailyPlan = {
     ...plan,
-    rounds: plan.rounds.map((r) => ({ paperId: r.paperId, withInterference: r.withInterference, done: false })),
+    rounds,
     currentIndex: 0,
     completed: false,
+    tier,
+    tierLabel: plan.tierLabel ?? fallbackTier.label,
+    tierNote: plan.tierNote ?? fallbackTier.note,
+    audience,
+    retryCount: (plan.retryCount ?? 0) + 1,
   };
   saveDailyPlan(next);
   return next;

@@ -14,16 +14,18 @@ import empty1x from '../assets/illustrations/elephant-empty@1x.webp';
 import empty2x from '../assets/illustrations/elephant-empty@2x.webp';
 import correct1x from '../assets/illustrations/elephant-correct@1x.webp';
 import correct2x from '../assets/illustrations/elephant-correct@2x.webp';
-import { pickPaperByIndex } from '../data/papers';
 import { getMethod } from '../data/methods';
 import { useListenSession } from '../hooks/useListenSession';
+import { getAudienceMeta, loadAudiencePack } from '../lib/audiencePrefs';
+import { pickTeachPapers } from '../lib/teachPapers';
 import { loadConfirmedScenes, placeConfirmedImage, imageUrlForPeg } from '../lib/confirmedScenes';
 import { loadPalaceRoute } from '../lib/palaceRoute';
 import { useDisplayScenes } from '../hooks/useDisplayScenes';
 import { gradeAnswers, summarizePractice, isAnswerCorrect } from '../lib/scoring';
+import { useSessionShortcuts } from '../hooks/useSessionShortcuts';
 import type { PracticeSummary } from '../types';
 
-const STEPS = ['盲听', '讲解', '带提示再听', '对比'] as const;
+const STEPS = ['盲听', '讲解', '新材料用方法', '对比'] as const;
 
 /** 对比第 4 步：只有提升才显示箭头和 +N；持平或下降用鼓励文案。 */
 function compareCase(blind: number, after: number): 'improved' | 'flat' {
@@ -79,13 +81,16 @@ export function CompareColumns({ blind, after }: { blind: PracticeSummary | null
 export function TeachSession() {
   const { methodId = 'chunking' } = useParams();
   const method = getMethod(methodId);
+  const audience = useMemo(() => loadAudiencePack(), []);
+  const audienceMeta = getAudienceMeta(audience);
 
-  const paper = useMemo(() => {
-    const idx = methodId === 'association' || methodId === 'imagery' ? 1 : methodId === 'story' || methodId === 'encoding' || methodId === 'palace' ? 2 : 0;
-    return pickPaperByIndex(idx);
-  }, [methodId]);
+  const { blindPaper, replayPaper } = useMemo(
+    () => pickTeachPapers(methodId, audience),
+    [methodId, audience],
+  );
   const session = useListenSession({
-    paper,
+    paper: blindPaper,
+    replayPaper,
     mode: 'teach',
     enableInterference: false,
   });
@@ -101,7 +106,7 @@ export function TeachSession() {
   const palacePegs = useMemo(
     () =>
       method?.id === 'palace'
-        ? loadPalaceRoute().map((site) => ({ id: site.name, slip: site.name }))
+        ? loadPalaceRoute().map((site) => ({ id: site.id, slip: site.name }))
         : [],
     [method],
   );
@@ -116,6 +121,69 @@ export function TeachSession() {
     );
     setSelectedSceneId(null);
   };
+
+  const activePaper = answeringPass === 'after' ? replayPaper : blindPaper;
+  const q = activePaper.questions[session.currentQ];
+  const value = session.answers[q?.id] ?? '';
+
+  const finishAnswering = () => {
+    const records = gradeAnswers(activePaper, session.answers);
+    const summary = summarizePractice(records);
+    if (answeringPass === 'blind') {
+      setBlindSummary(summary);
+      session.recordBlindHint(Math.round((summary.correct / summary.total) * 100));
+      session.goExplain();
+    } else {
+      setAfterSummary(summary);
+      session.goCompare();
+    }
+    setFeedbackMode(false);
+  };
+
+  const onQuestionNext = () => {
+    if (!feedbackMode) {
+      setFeedbackMode(true);
+      return;
+    }
+    setFeedbackMode(false);
+    if (session.currentQ >= activePaper.questions.length - 1) {
+      finishAnswering();
+    } else {
+      session.nextQuestion();
+    }
+  };
+
+  const methodReady = Boolean(method && method.status === 'ready');
+
+  useSessionShortcuts({
+    enabled:
+      methodReady &&
+      (session.phase === 'ready' ||
+        session.phase === 'replay_ready' ||
+        session.phase === 'answering'),
+    choices: session.phase === 'answering' && !feedbackMode ? q?.choices : undefined,
+    onSelectChoice:
+      session.phase === 'answering' && !feedbackMode && q
+        ? (choice) => session.setAnswer(q.id, choice)
+        : undefined,
+    onConfirm:
+      session.phase === 'answering' && (feedbackMode || Boolean(value.trim()))
+        ? onQuestionNext
+        : undefined,
+    onPlay:
+      session.phase === 'ready'
+        ? () => {
+            setAnsweringPass('blind');
+            session.startPlay(false);
+          }
+        : session.phase === 'replay_ready'
+          ? () => {
+              setAnsweringPass('after');
+              session.startReplay();
+            }
+          : undefined,
+    allowEnterInInput: session.phase === 'answering' && !feedbackMode && Boolean(value.trim()),
+  });
 
   if (!method || method.status !== 'ready') {
     return <Navigate to="/methods" replace />;
@@ -135,36 +203,6 @@ export function TeachSession() {
           ? 2
           : 3;
 
-  const q = paper.questions[session.currentQ];
-  const value = session.answers[q?.id] ?? '';
-
-  const finishAnswering = () => {
-    const records = gradeAnswers(paper, session.answers);
-    const summary = summarizePractice(records);
-    if (answeringPass === 'blind') {
-      setBlindSummary(summary);
-      session.recordBlindHint(Math.round((summary.correct / summary.total) * 100));
-      session.goExplain();
-    } else {
-      setAfterSummary(summary);
-      session.goCompare();
-    }
-    setFeedbackMode(false);
-  };
-
-  const onQuestionNext = () => {
-    if (!feedbackMode) {
-      setFeedbackMode(true);
-      return;
-    }
-    setFeedbackMode(false);
-    if (session.currentQ >= paper.questions.length - 1) {
-      finishAnswering();
-    } else {
-      session.nextQuestion();
-    }
-  };
-
   const isChunking = method.id === 'chunking';
 
   const sessionActive = session.phase !== 'ready' && session.phase !== 'compare';
@@ -181,6 +219,16 @@ export function TeachSession() {
       {(session.phase === 'ready' || session.phase === 'playing') && (
         <>
           <div className="card">
+            <div className="audience-row-meta" style={{ marginBottom: 6 }}>
+              <span className="muted" data-testid="teach-audience-badge">
+                当前题库：{audienceMeta.label} · {blindPaper.title}
+              </span>
+              {session.phase === 'ready' && (
+                <Link to="/settings" className="audience-inline-link" data-testid="teach-audience-link">
+                  切换 ›
+                </Link>
+              )}
+            </div>
             <p style={{ fontWeight: 600 }}>第一步：盲听</p>
             <p className="muted" style={{ marginTop: 6 }}>
               先不看任何提示，听一遍材料，然后回答具体问题。
@@ -195,6 +243,14 @@ export function TeachSession() {
               setAnsweringPass('blind');
               session.startPlay(false);
             }}
+            audioFailed={session.audioFailed}
+            onRetryAudio={session.retryPlay}
+            onStartReading={session.startTimedReading}
+            readingFallback={session.readingFallback}
+            readingPassage={blindPaper.passage}
+            readingRemainingSec={session.readingRemainingSec}
+            readingTotalSec={session.readingTotalSec}
+            onFinishReading={session.finishTimedReading}
             img1x={hero1x}
             img2x={hero2x}
             note="盲听阶段不会显示方法提示"
@@ -206,7 +262,7 @@ export function TeachSession() {
         <QuestionCard
           question={q}
           index={session.currentQ}
-          total={paper.questions.length}
+          total={activePaper.questions.length}
           value={value}
           onChange={(v) => session.setAnswer(q.id, v)}
           showFeedback={feedbackMode}
@@ -237,18 +293,18 @@ export function TeachSession() {
             </p>
           )}
           {isChunking ? (
-            <GroupingHintPanel chunks={paper.chunks} visible mode="full" />
+            <GroupingHintPanel chunks={blindPaper.chunks} visible mode="full" />
           ) : method.id === 'palace' ? null : (
             <MethodHintPanel
               title={`${method.title} · 挂钩维度`}
               cues={method.replayCues}
               visible
               mode="full"
-              helper="下一轮播放时只显示这些维度标签，不摊开答案。"
+              helper="下一步会换一篇同难度新材料，播放时只显示维度标签来检验真实迁移效果。"
             />
           )}
           <button type="button" className="btn-gradient btn-cta press" onClick={session.goReplayReady}>
-            下一步
+            下一步：用方法听新材料
             <Chevron />
           </button>
         </div>
@@ -257,13 +313,16 @@ export function TeachSession() {
       {(session.phase === 'replay_ready' || session.phase === 'replaying') && (
         <>
           <div className="card">
-            <p style={{ fontWeight: 600 }}>第三步：带着方法提示再听</p>
+            <div className="muted" style={{ marginBottom: 4 }} data-testid="teach-replay-paper">
+              同难度新材料：{replayPaper.title}
+            </div>
+            <p style={{ fontWeight: 600 }}>第三步：带着方法听新材料</p>
             <p className="muted" style={{ marginTop: 6 }}>
-              播放时对照下方提示挂钩记忆；答题时提示会收起。
+              我们换了一篇同难度新材料来检验方法迁移。播放时对照下方提示挂钩记忆；答题时提示会收起。
             </p>
           </div>
           {isChunking ? (
-            <GroupingHintPanel chunks={paper.chunks} visible mode="tagsOnly" />
+            <GroupingHintPanel chunks={replayPaper.chunks} visible mode="tagsOnly" />
           ) : method.id === 'palace' ? (
             <PalaceRouteCard
               pegs={palacePegs}
@@ -281,21 +340,44 @@ export function TeachSession() {
               cues={method.replayCues}
               visible
               mode="tagsOnly"
-              helper="只看维度，自己把听到的内容挂钩上去"
+              helper="只看维度，自己把听到的新材料内容挂钩上去"
             />
           )}
-          <PlayOnceBar
-            playStatus={session.playStatus}
-            phase={session.phase}
-            playedOnce={false}
-            allowReplay
-            label="再次播放（带方法提示）"
-            onPlay={() => {
-              setAnsweringPass('after');
-              session.startReplay();
-            }}
-            hint="仅教学流程允许再听一次"
-          />
+          {session.audioFailed || session.readingFallback ? (
+            <PlayCard
+              playStatus={session.playStatus}
+              progress={session.playProgress}
+              phase={session.phase}
+              playedOnce={false}
+              onPlay={() => {
+                setAnsweringPass('after');
+                session.startReplay();
+              }}
+              audioFailed={session.audioFailed}
+              onRetryAudio={session.retryPlay}
+              onStartReading={session.startTimedReading}
+              readingFallback={session.readingFallback}
+              readingPassage={replayPaper.passage}
+              readingRemainingSec={session.readingRemainingSec}
+              readingTotalSec={session.readingTotalSec}
+              onFinishReading={session.finishTimedReading}
+              img1x={hero1x}
+              img2x={hero2x}
+            />
+          ) : (
+            <PlayOnceBar
+              playStatus={session.playStatus}
+              phase={session.phase}
+              playedOnce={false}
+              allowReplay
+              label="播放新材料（带方法提示）"
+              onPlay={() => {
+                setAnsweringPass('after');
+                session.startReplay();
+              }}
+              hint="已切换同难度新材料，检验方法迁移"
+            />
+          )}
         </>
       )}
 
@@ -304,20 +386,23 @@ export function TeachSession() {
           <section className="card stack" aria-labelledby="cmp-h">
             <h2 id="cmp-h" className="serif" style={{ fontSize: 24, fontWeight: 900 }}>对比结果</h2>
             <p className="muted">用了「{method.title}」前后，答对的题数对比。</p>
+            <p className="teach-parallel-note" data-testid="teach-parallel-note">
+              已用同难度新材料检验迁移效果（盲听：{blindPaper.title} → 用方法后：{replayPaper.title}）
+            </p>
             <CompareColumns blind={blindSummary} after={afterSummary} />
           </section>
           {method.id === 'palace' && (
             <section className="card stack" aria-labelledby="route-h" data-testid="route-recall">
               <h2 id="route-h" className="serif" style={{ fontSize: 22, fontWeight: 900 }}>路线回忆</h2>
-              <p className="muted">把要记的内容依次放在这条熟悉的路线上：</p>
+              <p className="muted">把要记的内容依次放在你定制的熟悉路线上：</p>
               <ol className="route-dots">
-                {method.replayCues.map((c, i) => {
-                  const url = imageUrlForPeg(scenePlacements, c, confirmedScenes);
+                {palacePegs.map((peg, i) => {
+                  const url = imageUrlForPeg(scenePlacements, peg.id, confirmedScenes);
                   return (
-                    <li key={c} data-testid="route-stop">
+                    <li key={peg.id} data-testid="route-stop">
                       <span className="n">{i + 1}</span>
-                      {c}
-                      {url && <img className="placed" src={url} alt={`${c}放的画面`} width={40} height={40} />}
+                      {peg.slip}
+                      {url && <img className="placed" src={url} alt={`${peg.slip}放的画面`} width={40} height={40} />}
                     </li>
                   );
                 })}

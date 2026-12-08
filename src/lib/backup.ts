@@ -1,7 +1,15 @@
 import { isCheckedIn, type DayRecord } from './records';
+import {
+  exportSceneImagesAsDataUrls,
+  importSceneImagesFromDataUrls,
+  isValidImageDataUrl,
+  type SceneBlobStore,
+} from './sceneImageCache';
 
 export const BACKUP_FORMAT = 'memory-train-backup' as const;
-export const BACKUP_VERSION = 1 as const;
+export const BACKUP_VERSION = 2 as const;
+export const SUPPORTED_BACKUP_VERSIONS = [1, 2] as const;
+export const MAX_RECOMMENDED_IMAGE_BYTES = 5 * 1024 * 1024;
 
 const FIXED_KEYS = new Set([
   'memory-train-score-history',
@@ -13,6 +21,10 @@ const FIXED_KEYS = new Set([
   'memory-train-practiced-papers',
   'mt-palace-route',
   'mt-audience-pack',
+  'mt-practice-interference-timer',
+  'mt-code-table-hints',
+  'mt-active-recall',
+  'mt-font-scale',
 ]);
 
 const DAILY_KEY_RE = /^memory-train-daily-\d{4}-\d{2}-\d{2}$/;
@@ -24,6 +36,7 @@ const JSON_KEYS = new Set([
   'mt-confirmed-scenes',
   'memory-train-practiced-papers',
   'mt-palace-route',
+  'mt-code-table-hints',
 ]);
 
 /** Minimal Storage subset so all functions can be unit-tested without a browser. */
@@ -37,9 +50,11 @@ export interface BackupStorage {
 
 export interface TrainingBackup {
   format: typeof BACKUP_FORMAT;
-  version: typeof BACKUP_VERSION;
+  version: 1 | 2;
   exportedAt: string;
   data: Record<string, string>;
+  /** V2 optional embedded local palace images (sceneId -> data:image/...;base64,...). */
+  sceneImages?: Record<string, string>;
 }
 
 export interface TrainingSummary {
@@ -52,7 +67,14 @@ export interface TrainingSummary {
 }
 
 export type ParseBackupResult =
-  | { ok: true; backup: TrainingBackup; summary: TrainingSummary; keyCount: number }
+  | {
+      ok: true;
+      backup: TrainingBackup;
+      summary: TrainingSummary;
+      keyCount: number;
+      imageCount: number;
+      sourceVersion: 1 | 2;
+    }
   | { ok: false; error: string };
 
 function defaultStorage(): BackupStorage | null {
@@ -152,6 +174,24 @@ export function exportTrainingBackup(
   };
 }
 
+/**
+ * V2 async export: bundles localStorage training records plus optional IndexedDB palace local images.
+ * Strictly excludes `mt-image-gen-prefs` (API key) and `mt-image-gen-daily`.
+ */
+export async function exportTrainingBackupWithImages(
+  storage: BackupStorage | null = defaultStorage(),
+  now: Date = new Date(),
+  opts: { includeImages?: boolean; store?: SceneBlobStore | null } = {},
+): Promise<{ backup: TrainingBackup; imageCount: number; imageBytes: number }> {
+  const base = exportTrainingBackup(storage, now);
+  if (opts.includeImages === false) {
+    return { backup: base, imageCount: 0, imageBytes: 0 };
+  }
+  const { images, count, totalBytes } = await exportSceneImagesAsDataUrls(opts.store);
+  const backup: TrainingBackup = count > 0 ? { ...base, sceneImages: images } : base;
+  return { backup, imageCount: count, imageBytes: totalBytes };
+}
+
 export function backupFilename(now: Date = new Date()): string {
   const y = now.getFullYear();
   const m = String(now.getMonth() + 1).padStart(2, '0');
@@ -159,7 +199,15 @@ export function backupFilename(now: Date = new Date()): string {
   return `memory-train-backup-${y}-${m}-${d}.json`;
 }
 
-/** Validate raw JSON text before importing into localStorage. */
+export function formatBytesCompact(bytes: number): string {
+  if (bytes <= 0) return '0 KB';
+  if (bytes < 1024 * 1024) {
+    return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  }
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+/** Validate raw JSON text before importing into localStorage (accepts both V1 and V2). */
 export function parseBackupJson(raw: string): ParseBackupResult {
   let parsed: unknown;
   try {
@@ -174,9 +222,10 @@ export function parseBackupJson(raw: string): ParseBackupResult {
   if (obj.format !== BACKUP_FORMAT) {
     return { ok: false, error: '不是「听力记忆训练」导出的备份文件' };
   }
-  if (obj.version !== BACKUP_VERSION) {
+  if (obj.version !== 1 && obj.version !== 2) {
     return { ok: false, error: `不支持的备份版本（v${String(obj.version ?? '?')}）` };
   }
+  const sourceVersion: 1 | 2 = obj.version;
   if (!obj.data || typeof obj.data !== 'object' || Array.isArray(obj.data)) {
     return { ok: false, error: '备份文件缺少有效数据字段' };
   }
@@ -197,14 +246,39 @@ export function parseBackupJson(raw: string): ParseBackupResult {
     cleanData[k] = v;
   }
 
+  let cleanImages: Record<string, string> | undefined;
+  let imageCount = 0;
+  if (obj.sceneImages !== undefined) {
+    if (!obj.sceneImages || typeof obj.sceneImages !== 'object' || Array.isArray(obj.sceneImages)) {
+      return { ok: false, error: '备份文件中的宫殿图片字段损坏' };
+    }
+    const imgs: Record<string, string> = {};
+    for (const [id, dataUrl] of Object.entries(obj.sceneImages as Record<string, unknown>)) {
+      if (!id.trim() || !isValidImageDataUrl(dataUrl)) {
+        return { ok: false, error: `宫殿图片 ${id || '?'} 格式无效或已损坏` };
+      }
+      imgs[id] = dataUrl;
+    }
+    imageCount = Object.keys(imgs).length;
+    if (imageCount > 0) cleanImages = imgs;
+  }
+
   const backup: TrainingBackup = {
     format: BACKUP_FORMAT,
     version: BACKUP_VERSION,
     exportedAt: typeof obj.exportedAt === 'string' ? obj.exportedAt : new Date().toISOString(),
     data: cleanData,
+    ...(cleanImages ? { sceneImages: cleanImages } : {}),
   };
   const keyCount = Object.keys(cleanData).length;
-  return { ok: true, backup, summary: summarizeDataMap(cleanData), keyCount };
+  return {
+    ok: true,
+    backup,
+    summary: summarizeDataMap(cleanData),
+    keyCount,
+    imageCount,
+    sourceVersion,
+  };
 }
 
 /** Replace local training keys with the validated backup (leaves API key prefs intact). */
@@ -221,6 +295,17 @@ export function importTrainingBackup(
     written += 1;
   }
   return written;
+}
+
+/** V2 async import: restores both localStorage training records and IndexedDB local palace images. */
+export async function importTrainingBackupWithImages(
+  backup: TrainingBackup,
+  storage: BackupStorage | null = defaultStorage(),
+  store?: SceneBlobStore | null,
+): Promise<{ keyCount: number; imageCount: number }> {
+  const keyCount = importTrainingBackup(backup, storage);
+  const imageCount = await importSceneImagesFromDataUrls(backup.sceneImages, store, storage);
+  return { keyCount, imageCount };
 }
 
 /** Remove all allow-listed training keys; never touches API key preferences. */

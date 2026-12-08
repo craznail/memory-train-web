@@ -56,3 +56,9 @@ export function isInterferenceCorrect(
   }
   return cleaned === task.answer.replace(/\s+/g, '');
 }
+
+/** Standard anti-interference time limit in seconds (kids gets 15s, others 10s). */
+export function interferenceTimeLimitSec(audience: string = 'general'): number {
+  return audience === 'kids' ? 15 : 10;
+}
+

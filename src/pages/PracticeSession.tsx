@@ -13,7 +13,7 @@ import { pickPaper, LEVEL_LABEL, papersByLevelForAudience } from '../data/papers
 import type { PaperLevel } from '../types';
 import { useListenSession } from '../hooks/useListenSession';
 import { gradeAnswers, summarizePractice, isAnswerCorrect } from '../lib/scoring';
-import { recordQuestionResult } from '../lib/wrongBook';
+import { recordQuestionResult, wrongBookHintForEvent } from '../lib/wrongBook';
 import { recordPracticeSet } from '../lib/records';
 import { loadPlaybackRate, savePlaybackRate, type PlaybackRate } from '../lib/playbackPrefs';
 import { getAudienceMeta, loadAudiencePack, type AudiencePack } from '../lib/audiencePrefs';
@@ -27,6 +27,10 @@ import {
   generateVariantPaper,
   isVariantPaperId,
 } from '../lib/variantPaper';
+import { interferenceTimeLimitSec } from '../lib/interference';
+import { loadPracticeInterferenceTimerEnabled } from '../lib/interferencePrefs';
+import { loadActiveRecallEnabled, saveActiveRecallEnabled } from '../lib/recallPrefs';
+import { useSessionShortcuts } from '../hooks/useSessionShortcuts';
 
 const LEVELS: PaperLevel[] = ['easy', 'medium', 'hard'];
 
@@ -109,6 +113,12 @@ function PracticeRun({
     setPlaybackRate(rate);
     savePlaybackRate(rate);
   };
+  const [activeRecall, setActiveRecall] = useState<boolean>(() => loadActiveRecallEnabled());
+  const onToggleActiveRecall = () => {
+    const next = !activeRecall;
+    setActiveRecall(next);
+    saveActiveRecallEnabled(next);
+  };
   const session = useListenSession({
     paper,
     mode: 'practice',
@@ -116,6 +126,7 @@ function PracticeRun({
     playbackRate,
   });
   const [feedbackMode, setFeedbackMode] = useState(false);
+  const [wrongBookHint, setWrongBookHint] = useState<string | null>(null);
 
   /** Difficulty is chosen before listening; locked (grey) once playback starts. */
   const locked = session.phase !== 'ready';
@@ -134,25 +145,53 @@ function PracticeRun({
       markPaperPracticed(paper.id);
     }
     navigate('/practice/end', {
-      state: { summary, paperId: paper.id, records },
+      state: { summary, paperId: paper.id, records, replayCount: session.replayCount },
       replace: true,
     });
   };
 
-  const onNext = () => {
+  const onNext = (overrideValue?: string) => {
+    const effective = typeof overrideValue === 'string' ? overrideValue : value;
     if (!feedbackMode) {
-      // 错题本 (#16): the answer is revealed now, so it is recorded now (once per question).
-      if (q && value.trim()) recordQuestionResult(paper, q, isAnswerCorrect(value, q.answer), 'practice');
+      // 错题本 (#16) + REQ-12: record answer once on reveal, passing whether user replayed.
+      if (q && effective.trim()) {
+        const outcome = recordQuestionResult(
+          paper,
+          q,
+          isAnswerCorrect(effective, q.answer),
+          'practice',
+          new Date(),
+          { replayed: session.replayCount > 0 },
+        );
+        setWrongBookHint(wrongBookHintForEvent(outcome.event));
+      }
       setFeedbackMode(true);
       return;
     }
     setFeedbackMode(false);
+    setWrongBookHint(null);
     if (session.currentQ >= paper.questions.length - 1) {
       finish();
     } else {
       session.nextQuestion();
     }
   };
+
+  useSessionShortcuts({
+    enabled: session.phase === 'ready' || session.phase === 'answering',
+    choices:
+      session.phase === 'answering' && !feedbackMode && !activeRecall ? q?.choices : undefined,
+    onSelectChoice:
+      session.phase === 'answering' && !feedbackMode && q
+        ? (choice) => session.setAnswer(q.id, choice)
+        : undefined,
+    onConfirm:
+      session.phase === 'answering' && (feedbackMode || Boolean(value.trim()))
+        ? () => onNext()
+        : undefined,
+    onPlay: session.phase === 'ready' ? () => session.startPlay(false) : undefined,
+    allowEnterInInput: session.phase === 'answering' && !feedbackMode && Boolean(value.trim()),
+  });
 
   return (
     <Layout
@@ -234,6 +273,16 @@ function PracticeRun({
           >
             {isVariant ? '换一道随机变式题' : '随机生成新变式题（无限题库）'}
           </button>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={activeRecall}
+            className={`recall-chip${activeRecall ? ' is-on' : ''}`}
+            onClick={onToggleActiveRecall}
+            data-testid="practice-active-recall-toggle"
+          >
+            主动回忆：{activeRecall ? '开' : '关'}
+          </button>
         </div>
       </div>
 
@@ -248,6 +297,14 @@ function PracticeRun({
           onPlay={() => session.startPlay(false)}
           onReplay={session.listenAgain}
           replaying={session.listeningAgain}
+          audioFailed={session.audioFailed}
+          onRetryAudio={session.retryPlay}
+          onStartReading={session.startTimedReading}
+          readingFallback={session.readingFallback}
+          readingPassage={paper.passage}
+          readingRemainingSec={session.readingRemainingSec}
+          readingTotalSec={session.readingTotalSec}
+          onFinishReading={session.finishTimedReading}
           img1x={land1x}
           img2x={land2x}
         />
@@ -277,6 +334,9 @@ function PracticeRun({
           value={session.interferenceInput}
           onChange={session.setInterferenceInput}
           onSubmit={session.submitInterference}
+          timeLimitSec={
+            loadPracticeInterferenceTimerEnabled() ? interferenceTimeLimitSec(audience) : 0
+          }
         />
       )}
 
@@ -289,6 +349,8 @@ function PracticeRun({
           onChange={(v) => session.setAnswer(q.id, v)}
           showFeedback={feedbackMode}
           isCorrect={isAnswerCorrect(value, q.answer)}
+          feedbackSub={wrongBookHint}
+          activeRecall={activeRecall}
           onNext={onNext}
         />
       )}

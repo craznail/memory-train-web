@@ -29,6 +29,9 @@
   --color-connector: #F6C9A0;
   --color-success-soft: #E4F3E6;
   --color-error-soft: #FDE8E2;
+  --color-surface-muted: #F7EEE4;
+  --color-warning-soft: #FEF3C7;
+  --color-warning-text: #92400E;
 
   /* ---- 卡片质感 ---- */
   --gradient-card: linear-gradient(180deg, #FFFCF7 0%, #FEF5EA 100%);
@@ -66,4 +69,18 @@
   --dur-enter: 320ms;
   --ease-out: cubic-bezier(0.22, 0.8, 0.24, 1);
   --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* 大字护眼模式（REQ-16）：系统级提升正文与辅助字号，适配长辈与无障碍阅读 */
+:root[data-font-scale="large"] {
+  --font-title: 29px;
+  --font-hero: 30px;
+  --font-section: 24px;
+  --font-card-title: 21px;
+  --font-studio-title: 19px;
+  --font-body: 17px;
+  --font-aux: 15px;
+  --font-label: 15px;
+  --font-caption: 14px;
+  --font-button: 20px;
 }

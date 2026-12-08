@@ -1,9 +1,15 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { StudioShell } from '../../components/StudioShell';
-import { ASSOC_DEMOS, prefabImageUrl } from '../../data/associationStudio';
+import {
+  ASSOC_DEMOS,
+  assocDemoFromWrongBook,
+  prefabImageUrl,
+} from '../../data/associationStudio';
 import { acceptScene } from '../../lib/confirmedScenes';
 import { cacheSceneImage } from '../../lib/sceneImageCache';
+import { recordStudioDone } from '../../lib/records';
+import { loadResolvedWrongBook } from '../../lib/wrongBook';
 import {
   DAILY_LIMIT_HINT,
   SWAP_EXHAUSTED_HINT,
@@ -31,7 +37,11 @@ function SkeletonBlock() {
 }
 
 export function AssociationStudio() {
-  const demo = ASSOC_DEMOS[0];
+  const [demoIdx, setDemoIdx] = useState(0);
+  const [useWrongBook, setUseWrongBook] = useState(false);
+  const wrongBookDemo = useMemo(() => assocDemoFromWrongBook(loadResolvedWrongBook()), []);
+  const demo = useWrongBook && wrongBookDemo ? wrongBookDemo : ASSOC_DEMOS[demoIdx % ASSOC_DEMOS.length];
+
   const [phase, setPhase] = useState<Phase>('demo');
   const [text, setText] = useState('');
   const [loading, setLoading] = useState(false);
@@ -40,8 +50,9 @@ export function AssociationStudio() {
   const [swapCount, setSwapCount] = useState(0);
   const [quotaTick, setQuotaTick] = useState(0);
   const [sceneKind, setSceneKind] = useState<GenerateOutcome['kind'] | null>(null);
+  const [checkedIn, setCheckedIn] = useState(false);
 
-  const demoUrl = prefabImageUrl(demo.imageSeed);
+  const demoUrl = prefabImageUrl(demo.imageSeed, demo.title);
 
   void quotaTick; // refresh prefs after generations
   const prefs = loadImageGenPrefs();
@@ -50,6 +61,16 @@ export function AssociationStudio() {
   const dailyBlocked = configured && !dailyOk;
   const previewCaption = text.trim().slice(0, 48);
   const limitPreviewUrl = prefabImageUrl(previewCaption || 'preview', previewCaption);
+
+  const switchToNextDemo = () => {
+    setUseWrongBook(false);
+    setDemoIdx((i) => (i + 1) % ASSOC_DEMOS.length);
+  };
+
+  const toggleWrongBookSource = () => {
+    if (!wrongBookDemo) return;
+    setUseWrongBook((v) => !v);
+  };
 
   const runGenerate = async (nextSwapCount: number) => {
     const sentence = text.trim();
@@ -99,6 +120,8 @@ export function AssociationStudio() {
     });
     // Keep a shrunk local copy so the palace still has it after the remote link expires.
     if (accepted.scene && !accepted.scene.localCached) void cacheSceneImage(accepted.scene);
+    recordStudioDone();
+    setCheckedIn(true);
     setPhase('compare');
   };
 
@@ -111,11 +134,40 @@ export function AssociationStudio() {
     setQuotaTick((n) => n + 1);
   };
 
+  const sourceBar = (
+    <div className="studio-source-bar" data-testid="assoc-source-bar">
+      <button
+        type="button"
+        className="paper-chip"
+        onClick={switchToNextDemo}
+        data-testid="assoc-next-demo"
+      >
+        换一组要点（{(demoIdx % ASSOC_DEMOS.length) + 1}/{ASSOC_DEMOS.length}）
+      </button>
+      <button
+        type="button"
+        className={`paper-chip${useWrongBook ? ' is-active' : ''}`}
+        disabled={!wrongBookDemo}
+        onClick={toggleWrongBookSource}
+        data-testid="assoc-import-wrongbook"
+      >
+        {wrongBookDemo
+          ? useWrongBook
+            ? '已导入错题要点 ✓'
+            : '从我的错题导入'
+          : '从错题导入（暂无错题）'}
+      </button>
+    </div>
+  );
+
   return (
     <StudioShell title="生图联想" step={3} total={3}>
       {phase === 'demo' && (
         <div className="card stack">
-          <div style={{ fontWeight: 700 }}>示范：好联想长什么样</div>
+          <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+            <div style={{ fontWeight: 700 }}>示范：{demo.title}</div>
+          </div>
+          {sourceBar}
           <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
             {demo.points.map((p) => (
               <span
@@ -145,11 +197,21 @@ export function AssociationStudio() {
 
       {phase === 'create' && (
         <div className="card stack">
-          <div style={{ fontWeight: 700 }}>自造联想</div>
-          <p className="muted">用同一组要点，写出你的夸张画面，再生成配图</p>
+          <div style={{ fontWeight: 700 }}>自造联想 · {demo.title}</div>
+          {sourceBar}
+          <p className="muted">把下面这组要点串成夸张画面，再生成配图</p>
           <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
             {demo.points.map((p) => (
-              <span key={p} className="muted">
+              <span
+                key={p}
+                style={{
+                  padding: '4px 10px',
+                  borderRadius: 999,
+                  background: 'var(--color-primary-soft)',
+                  fontSize: 13,
+                  fontWeight: 600,
+                }}
+              >
                 {p}
               </span>
             ))}
@@ -250,7 +312,14 @@ export function AssociationStudio() {
 
       {phase === 'compare' && myUrl && (
         <div className="card stack">
-          <div style={{ fontWeight: 700 }}>对比（不计分）</div>
+          <div className="studio-done-row">
+            <span style={{ fontWeight: 700 }}>对比（不计分）</span>
+            {checkedIn && (
+              <span className="studio-checkin-badge" data-testid="studio-checkin-badge">
+                ✓ 已计入今日打卡
+              </span>
+            )}
+          </div>
           <div>
             <div className="muted" style={{ marginBottom: 4 }}>
               示范图

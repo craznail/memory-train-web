@@ -25,12 +25,16 @@ function shuffleWith<T>(list: readonly T[], rand: () => number): T[] {
   return arr;
 }
 
-function buildChoices(answer: string, pool: readonly string[], rand: () => number): string[] {
-  const distractors = shuffleWith(
-    pool.filter((x) => x !== answer),
-    rand,
-  ).slice(0, 3);
-  return shuffleWith([answer, ...distractors], rand);
+function buildChoices(
+  answer: string,
+  pool: readonly string[],
+  rand: () => number,
+  requiredDistractors: readonly string[] = [],
+): string[] {
+  const forced = requiredDistractors.filter((x, idx, arr) => x && x !== answer && arr.indexOf(x) === idx).slice(0, 2);
+  const restPool = pool.filter((x) => x !== answer && !forced.includes(x));
+  const extra = shuffleWith(restPool, rand).slice(0, Math.max(0, 3 - forced.length));
+  return shuffleWith([answer, ...forced, ...extra], rand);
 }
 
 interface TaskItem {
@@ -340,13 +344,63 @@ export function generateVariantPaper(
   const hardNote = pickOne(wb.hardNotes, rand);
   const scenarioTitle = pickOne(wb.titles[level], rand);
 
+  const cancelledTime = pickOne(
+    wb.times.filter((t) => t !== time),
+    rand,
+  );
+  const cancelledPlace = pickOne(
+    wb.places.filter((p) => p !== place),
+    rand,
+  );
+  const templateIdx = Math.floor(rand() * 4);
+  const requiredTimeDistractors: string[] = [];
+  const requiredPlaceDistractors: string[] = [];
+
   let passage: string;
   if (level === 'easy') {
-    passage = `${time}，${person}去${place}${task.phrase}，需要带${count.objectPhrase}。`;
+    if (templateIdx % 2 === 0) {
+      passage = `${time}，${person}去${place}${task.phrase}，需要带${count.objectPhrase}。`;
+    } else {
+      passage = `${person}打算去${place}${task.phrase}，约好在${time}出发，记得带上${count.objectPhrase}。`;
+    }
   } else if (level === 'medium') {
-    passage = `${time}，${person}约了同伴${companion}，在${place}碰头。他们先${task.phrase}，并准备好${count.objectPhrase}，${followup}。`;
+    if (templateIdx === 0) {
+      // 模板 A：顺叙通知体
+      passage = `${time}，${person}约了同伴${companion}，在${place}碰头。他们先${task.phrase}，并准备好${count.objectPhrase}，${followup}。`;
+    } else if (templateIdx === 1) {
+      // 模板 B：人物先导倒装体
+      passage = `${person}和${companion}计划${task.phrase}，这次把时间定在了${time}，地点选在${place}，提前要准备好${count.objectPhrase}，${followup}。`;
+    } else if (templateIdx === 2) {
+      // 模板 C：改期/换地点修正体（自动将作废原信息加入干扰项）
+      if (normalizedSeed % 2 === 0) {
+        requiredTimeDistractors.push(cancelledTime);
+        passage = `原本定在${cancelledTime}的安排临时改期了，最新时间改到了${time}。届时由${person}带着${companion}在${place}碰头，${task.phrase}，并准备好${count.objectPhrase}，${followup}。`;
+      } else {
+        requiredPlaceDistractors.push(cancelledPlace);
+        passage = `原本约在${cancelledPlace}碰头，因为场地临时调整改到了${place}。${time}，${person}会同${companion}准时到场，${task.phrase}，提前带好${count.objectPhrase}，${followup}。`;
+      }
+    } else {
+      // 模板 D：对话转述体
+      passage = `刚才${companion}打电话转告，请${person}带队在${time}赶到${place}，提前备好${count.objectPhrase}，到那儿先${task.phrase}，${followup}。`;
+    }
   } else {
-    passage = `通知大家一下，${time}，由${person}带队，和${companion}一起在${place}集合。${hardNote}。到场后先${task.phrase}，同时清点好${count.objectPhrase}，${followup}。`;
+    if (templateIdx === 0) {
+      // 困难模板 A：顺叙通知 + 干扰细节
+      passage = `通知大家一下，${time}，由${person}带队，和${companion}一起在${place}集合。${hardNote}。到场后先${task.phrase}，同时清点好${count.objectPhrase}，${followup}。`;
+    } else if (templateIdx === 1) {
+      // 困难模板 B：人物先导倒装 + 改期修正体
+      requiredTimeDistractors.push(cancelledTime);
+      passage = `这次${task.label}由${person}牵头，${companion}负责协助，大家先记好要带${count.objectPhrase}。注意时间原本定在${cancelledTime}，因为临时调整已经改到了${time}，地点在${place}。${hardNote}，${followup}。`;
+    } else if (templateIdx === 2) {
+      // 困难模板 C：换地点修正体 + 干扰细节
+      requiredPlaceDistractors.push(cancelledPlace);
+      passage = `临时提醒场地变动：原本约在${cancelledPlace}集合，现已改到${place}，千万别跑错。${time}由${person}带队与${companion}汇合，现场先${task.phrase}并清点${count.objectPhrase}。${hardNote}，${followup}。`;
+    } else {
+      // 困难模板 D：对话转述 + 双改期改地修正体
+      requiredTimeDistractors.push(cancelledTime);
+      requiredPlaceDistractors.push(cancelledPlace);
+      passage = `刚才${companion}发语音转达最新变动：原本定在${cancelledTime}、${cancelledPlace}的安排已取消，最新改在${time}于${place}进行，由${person}统一带队。请务必提前备好${count.objectPhrase}，到场先${task.phrase}，${followup}。`;
+    }
   }
 
   const paperId =
@@ -359,7 +413,7 @@ export function generateVariantPaper(
       id: `${paperId}-q1`,
       prompt: '活动约定在什么时间？',
       answer: time,
-      choices: buildChoices(time, wb.times, rand),
+      choices: buildChoices(time, wb.times, rand, requiredTimeDistractors),
       category: '时间',
     },
     {
@@ -377,7 +431,7 @@ export function generateVariantPaper(
       id: `${paperId}-q3`,
       prompt: '约定的地点在哪里？',
       answer: place,
-      choices: buildChoices(place, wb.places, rand),
+      choices: buildChoices(place, wb.places, rand, requiredPlaceDistractors),
       category: '地点',
     },
     {
