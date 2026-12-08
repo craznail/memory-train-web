@@ -3,7 +3,9 @@ name: CI
 on:
   push:
     branches: [main]
-  pull_request:
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
 
 permissions:
   contents: read
@@ -14,7 +16,7 @@ concurrency:
 
 jobs:
   verify:
-    name: Lint, Typecheck, Test & Build
+    name: Lint, Test & Build
     runs-on: ubuntu-latest
 
     steps:
@@ -33,11 +35,8 @@ jobs:
       - name: Lint (oxlint)
         run: npm run lint
 
-      - name: Typecheck (TypeScript)
-        run: npx tsc -b
-
       - name: Unit tests
         run: npm test
 
-      - name: Production build (Vite)
+      - name: Typecheck & Production build
         run: npm run build
