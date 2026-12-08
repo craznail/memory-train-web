@@ -178,3 +178,24 @@ $ANDROID_HOME/build-tools/34.0.0/apksigner verify --print-certs \
 | 部分国产 Android 手机 TTS 无声音 | 精简 ROM 未预装或未启用中文 TTS 引擎 | 在系统「设置 → 无障碍/语言 → 文字转语音」选择可用引擎；预录 MP3 题库不受 TTS 影响，缺失时会自动显示降级提示并推进流程 |
 | 生图保存后显示「临时图」 | 图片链接不支持跨域（CORS）或网络超时（15s） | 优先使用支持 CORS 的服务商（见 `README.md` 通义配置说明）；「临时图」失效时会自动显示文字示意图 |
 | Debug/Release 安装提示 `INSTALL_FAILED_UPDATE_INCOMPATIBLE` | 手机上已有不同签名（如 Debug vs Release）的同包名应用 | 先卸载旧包 `adb uninstall com.craznail.memorytrain` 后重新安装 |
+
+## 9. GitHub Actions 自动打包与发布
+
+仓库已配置两套自动打包工作流，推送代码或打 Tag 后无需本地安装 Android Studio 即可自动产出安装包与 Web/PWA 产物：
+
+| 工作流文件 | 触发方式 | 产出内容 |
+|---|---|---|
+| `.github/workflows/android-build.yml` | 推送 `main`、推送 `v*` / `android-*` 标签、或在 Actions 页面手动点击 `Run workflow` | 自动执行前端校验、`cap sync`、Android JVM 单测，产出 APK 与 `SHA256SUMS.txt` 并上传至 Actions Artifacts；推送标签或勾选「同时发布到 GitHub Releases」时自动生成 Release |
+| `.github/workflows/deploy-pages.yml` | 推送 `main` 或手动触发 | 构建离线可用的 Web/PWA `dist/` 产物，上传可下载的 `web-dist` Artifact，并自动部署到 GitHub Pages（需在仓库 Settings → Pages 中将 Source 设为 **GitHub Actions**） |
+
+### 配置自动签名 Release APK（可选）
+
+未配置 Secrets 时，工作流会默认打包可直接安装测试的 Debug APK。如需自动产出正式签名的 Release APK，在 GitHub 仓库的 **Settings → Secrets and variables → Actions** 中添加以下 4 个 Secrets：
+
+1. `ANDROID_KEYSTORE_BASE64`：将本地 `.jks` 文件转为单行 Base64（例如 `base64 -w 0 android/memory-train-release.jks`，macOS 使用 `base64 -i android/memory-train-release.jks | tr -d '\n'`）
+2. `ANDROID_KEYSTORE_PASSWORD`：Keystore 密码
+3. `ANDROID_KEY_ALIAS`：密钥别名（如 `memory-train`）
+4. `ANDROID_KEY_PASSWORD`：Key 密码
+
+配置完成后，推送版本标签（如 `git tag v1.0.0 && git push origin v1.0.0`）即可自动打包并发布签名 Release APK。
+

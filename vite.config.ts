@@ -16,15 +16,15 @@ export default defineConfig({
         'pwa-maskable-512x512.png',
       ],
       manifest: {
-        id: '/',
+        id: './',
         name: '听力记忆训练',
         short_name: '听力记忆',
         description: '专注听觉记忆与抗干扰能力的日常训练应用，支持离线练习与进度追踪。',
         theme_color: '#E8751A',
         background_color: '#FFF7EE',
         display: 'standalone',
-        start_url: '/',
-        scope: '/',
+        start_url: './',
+        scope: './',
         icons: [
           {
             src: './pwa-192x192.png',
